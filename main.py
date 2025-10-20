@@ -1,6 +1,6 @@
 """
 Bot de Telegram con Cloud Functions 2nd Gen
-Implementación completa con múltiples handlers y buenas prácticas
+Implementaciï¿½n completa con mï¿½ltiples handlers y buenas prï¿½cticas
 """
 
 import os
@@ -27,7 +27,7 @@ logger = logging.getLogger(__name__)
 TELEGRAM_TOKEN = os.environ.get('TELEGRAM_TOKEN')
 
 if not TELEGRAM_TOKEN:
-    raise ValueError("TELEGRAM_TOKEN no está configurado en las variables de entorno")
+    raise ValueError("TELEGRAM_TOKEN no estï¿½ configurado en las variables de entorno")
 
 
 # ============================================================================
@@ -38,12 +38,12 @@ async def start_command(update: Update, context):
     """Handler para el comando /start"""
     user = update.effective_user
     welcome_text = (
-        f"¡Hola {user.first_name}! =K\n\n"
+        f"ï¿½Hola {user.first_name}! =K\n\n"
         "Soy un bot de ejemplo corriendo en GCP Cloud Functions.\n\n"
         "Comandos disponibles:\n"
         "/start - Mensaje de bienvenida\n"
         "/help - Ver ayuda\n"
-        "/info - Información del bot\n"
+        "/info - Informaciï¿½n del bot\n"
         "/button - Ver botones inline\n"
         "/echo [texto] - Repetir texto\n"
     )
@@ -58,8 +58,8 @@ async def help_command(update: Update, context):
         "" Responder a comandos\n"
         "" Procesar mensajes de texto\n"
         "" Mostrar botones interactivos\n"
-        "" Y mucho más!\n\n"
-        "Envía /start para comenzar"
+        "" Y mucho mï¿½s!\n\n"
+        "Envï¿½a /start para comenzar"
     )
     await update.message.reply_text(help_text, parse_mode='Markdown')
 
@@ -67,7 +67,7 @@ async def help_command(update: Update, context):
 async def info_command(update: Update, context):
     """Handler para el comando /info"""
     info_text = (
-        "9 *Información del Bot*\n\n"
+        "9 *Informaciï¿½n del Bot*\n\n"
         f"" Usuario: @{update.effective_user.username}\n"
         f"" ID: `{update.effective_user.id}`\n"
         f"" Chat ID: `{update.effective_chat.id}`\n"
@@ -85,7 +85,7 @@ async def echo_command(update: Update, context):
  Eco: {text}")
     else:
         await update.message.reply_text(
-            "Uso: /echo [tu texto aquí]\n"
+            "Uso: /echo [tu texto aquï¿½]\n"
             "Ejemplo: /echo Hola mundo"
         )
 
@@ -94,11 +94,11 @@ async def button_command(update: Update, context):
     """Handler para el comando /button - muestra botones inline"""
     keyboard = [
         [
-            InlineKeyboardButton("Opción 1", callback_data='opt_1'),
-            InlineKeyboardButton("Opción 2", callback_data='opt_2'),
+            InlineKeyboardButton("Opciï¿½n 1", callback_data='opt_1'),
+            InlineKeyboardButton("Opciï¿½n 2", callback_data='opt_2'),
         ],
         [
-            InlineKeyboardButton("Opción 3", callback_data='opt_3'),
+            InlineKeyboardButton("Opciï¿½n 3", callback_data='opt_3'),
         ],
         [
             InlineKeyboardButton("< Visitar Website", url='https://telegram.org'),
@@ -107,7 +107,7 @@ async def button_command(update: Update, context):
     reply_markup = InlineKeyboardMarkup(keyboard)
 
     await update.message.reply_text(
-        '¿Qué opción prefieres?',
+        'ï¿½Quï¿½ opciï¿½n prefieres?',
         reply_markup=reply_markup
     )
 
@@ -118,12 +118,12 @@ async def button_callback(update: Update, context):
     await query.answer()
 
     responses = {
-        'opt_1': ' Elegiste la Opción 1',
-        'opt_2': ' Elegiste la Opción 2',
-        'opt_3': ' Elegiste la Opción 3',
+        'opt_1': ' Elegiste la Opciï¿½n 1',
+        'opt_2': ' Elegiste la Opciï¿½n 2',
+        'opt_3': ' Elegiste la Opciï¿½n 3',
     }
 
-    response = responses.get(query.data, 'L Opción desconocida')
+    response = responses.get(query.data, 'L Opciï¿½n desconocida')
     await query.edit_message_text(text=response)
 
 
@@ -134,20 +134,20 @@ async def handle_message(update: Update, context):
 
     # Respuestas simples basadas en palabras clave
     if 'hola' in text or 'hey' in text:
-        await update.message.reply_text(f"¡Hola {user}! ¿Cómo estás? =
+        await update.message.reply_text(f"ï¿½Hola {user}! ï¿½Cï¿½mo estï¿½s? =
 ")
-    elif 'adiós' in text or 'chao' in text:
-        await update.message.reply_text(f"¡Hasta luego {user}! =K")
+    elif 'adiï¿½s' in text or 'chao' in text:
+        await update.message.reply_text(f"ï¿½Hasta luego {user}! =K")
     elif 'gracias' in text:
-        await update.message.reply_text("¡De nada! =")
+        await update.message.reply_text("ï¿½De nada! =")
     elif '?' in text:
         await update.message.reply_text(
             "Interesante pregunta... >\n"
-            "Usa /help para ver qué puedo hacer."
+            "Usa /help para ver quï¿½ puedo hacer."
         )
     else:
         await update.message.reply_text(
-            f"Recibí tu mensaje: '{text}'\n"
+            f"Recibï¿½ tu mensaje: '{text}'\n"
             "Usa /help para ver los comandos disponibles."
         )
 
@@ -157,23 +157,23 @@ async def error_handler(update: Update, context):
     logger.error(f"Error: {context.error}")
     if update and update.effective_message:
         await update.effective_message.reply_text(
-            "Ocurrió un error procesando tu mensaje. "
+            "Ocurriï¿½ un error procesando tu mensaje. "
             "Por favor intenta de nuevo."
         )
 
 
 # ============================================================================
-# FUNCIÓN PRINCIPAL DE CLOUD FUNCTIONS
+# FUNCIï¿½N PRINCIPAL DE CLOUD FUNCTIONS
 # ============================================================================
 
 @functions_framework.http
 def webhook(request):
     """
-    Función principal que recibe las peticiones HTTP de Telegram.
-    Esta es la función que Cloud Functions ejecutará cuando llegue un webhook.
+    Funciï¿½n principal que recibe las peticiones HTTP de Telegram.
+    Esta es la funciï¿½n que Cloud Functions ejecutarï¿½ cuando llegue un webhook.
     """
     try:
-        # Crear la aplicación del bot
+        # Crear la aplicaciï¿½n del bot
         application = Application.builder().token(TELEGRAM_TOKEN).build()
 
         # Registrar todos los handlers
@@ -186,23 +186,23 @@ def webhook(request):
         application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_message))
         application.add_error_handler(error_handler)
 
-        # Procesar la actualización recibida
+        # Procesar la actualizaciï¿½n recibida
         if request.method == "POST":
             # Obtener el JSON del request
             update_data = request.get_json(force=True)
-            logger.info(f"Actualización recibida: {json.dumps(update_data, indent=2)}")
+            logger.info(f"Actualizaciï¿½n recibida: {json.dumps(update_data, indent=2)}")
 
             # Crear objeto Update y procesarlo
             update = Update.de_json(update_data, application.bot)
 
-            # Procesar la actualización de forma asíncrona
+            # Procesar la actualizaciï¿½n de forma asï¿½ncrona
             import asyncio
             asyncio.run(application.process_update(update))
 
-            return {"statusCode": 200, "body": "OK"}
+            return ("OK", 200)
         else:
-            return {"statusCode": 405, "body": "Method Not Allowed"}
+            return ("Method Not Allowed", 405)
 
     except Exception as e:
         logger.error(f"Error en webhook: {str(e)}", exc_info=True)
-        return {"statusCode": 500, "body": f"Error: {str(e)}"}
+        return (f"Error: {str(e)}", 500)
