@@ -2,11 +2,23 @@
 
 Bot de Telegram corriendo en Google Cloud Functions Gen2 con Python 3.12.
 
-## Estado: ✅ LISTO PARA DEPLOYMENT
+## Estado: ✅ DESPLEGADO Y FUNCIONANDO
 
-Todos los problemas han sido corregidos y verificados. El proyecto está listo para desplegarse.
+El bot ha sido desplegado exitosamente y está funcionando en:
+- **URL:** https://telegram-bot-webhook-l4qey4f4sq-uc.a.run.app
+- **Estado:** ACTIVE
+- **Última actualización:** 2025-10-20 13:53:46 UTC
 
-## Quick Start
+## Probar el Bot
+
+El bot ya está desplegado y funcionando. Para probarlo:
+
+1. Abre Telegram
+2. Busca el bot: **@CaliTurismoAgentbot**
+3. Envía `/start` para ver el mensaje de bienvenida
+4. Prueba los demás comandos: `/help`, `/info`, `/button`, `/echo Hola`
+
+## Quick Start (Para Redesplegar)
 
 ### 1. Verificar que todo está OK
 ```bash
@@ -18,8 +30,14 @@ Todos los problemas han sido corregidos y verificados. El proyecto está listo p
 ./deploy.sh
 ```
 
-### 3. Probar el bot
-Abre Telegram y envía `/start` a tu bot.
+O manualmente:
+```bash
+gcloud functions deploy telegram-bot-webhook \
+    --gen2 --runtime python312 --region us-central1 \
+    --source . --entry-point webhook --trigger-http \
+    --allow-unauthenticated --env-vars-file .env.yaml \
+    --memory 256MB --timeout 60s --max-instances 10
+```
 
 ## Estructura del Proyecto
 
@@ -60,6 +78,9 @@ El proyecto original tenía varios problemas críticos que fueron identificados 
 2. ✅ Formato HTTP incorrecto para Cloud Functions Gen2
 3. ✅ Errores de sintaxis por encoding UTF-8
 4. ✅ Archivo con typo (requeriments.txt)
+5. ✅ **Application no inicializada** (Error 500 en producción)
+   - Problema: `RuntimeError: This Application was not initialized`
+   - Solución: Agregar `await application.initialize()` y `await application.shutdown()`
 
 Ver [RESUMEN.md](RESUMEN.md) para detalles completos.
 
