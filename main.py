@@ -194,8 +194,15 @@ def webhook(request):
             update = Update.de_json(update_data, application.bot)
 
             # Procesar la actualizacion de forma asincrona
+            # IMPORTANTE: Inicializar y limpiar la aplicacion en cada request
             import asyncio
-            asyncio.run(application.process_update(update))
+
+            async def process():
+                await application.initialize()
+                await application.process_update(update)
+                await application.shutdown()
+
+            asyncio.run(process())
 
             return ("OK", 200)
         else:
