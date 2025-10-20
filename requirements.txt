@@ -1,3 +1,38 @@
-# Dependencias para el Bot de Telegram en Google Cloud Functions
+# ============================================================================
+# Dependencias para Agente Turistico Inteligente de Cali
+# Bot de Telegram + Google Gemini + Cloud Functions Gen2
+# ============================================================================
+
+# Bot de Telegram
+# - SDK oficial de Telegram con soporte async
+# - Incluye handlers, filters, y todo lo necesario para bots
 python-telegram-bot==20.7
+
+# Google Cloud Functions
+# - Framework que convierte funciones Python en endpoints HTTP
+# - Requerido para deployment en GCP
 functions-framework==3.5.0
+
+# Google Gemini AI
+# - SDK oficial de Google para modelos Gemini
+# - Incluye generacion de texto, chat, embeddings
+# - Version 0.3.x es estable y compatible con Cloud Functions
+google-generativeai==0.3.2
+
+# HTTP Client Asincrono
+# - Cliente HTTP moderno con soporte async/await
+# - Mas rapido y eficiente que requests para operaciones asincronas
+# - Usado para llamar APIs externas (clima, eventos, etc)
+httpx==0.25.2
+
+# Web Scraping
+# - Beautiful Soup: Parser HTML/XML para extraer datos
+# - lxml: Parser rapido y eficiente usado por BS4
+# - Usados para extraer info de VisitCali.travel
+beautifulsoup4==4.12.2
+lxml==5.0.0
+
+# Variables de Entorno (solo para desarrollo local)
+# - Permite cargar .env files con API keys
+# - No necesario en Cloud Functions (usa .env.yaml)
+# python-dotenv==1.0.0  # Comentado: no necesario en produccion
