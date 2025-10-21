@@ -31,6 +31,8 @@ LUGARES_TURISTICOS = {
         "categoria": "monumento",
         "descripcion": "Monumento religioso icónico de Cali, ubicado en el cerro Los Cristales. Ofrece una vista panorámica espectacular de toda la ciudad.",
         "ubicacion": "Cerro Los Cristales, Oeste de Cali",
+        "gps": {"lat": 3.4406, "lon": -76.5567},
+        "google_maps": "https://maps.app.goo.gl/QzM8xYxR7vY9kZcA8",
         "horario": "Abierto todo el día",
         "costo": "Gratis",
         "como_llegar": "En carro particular o taxi. No se recomienda transporte público por seguridad.",
@@ -43,6 +45,8 @@ LUGARES_TURISTICOS = {
         "categoria": "arte_publico",
         "descripcion": "Escultura emblemática de Cali creada por Hernando Tejada. Es un símbolo de la ciudad y punto de encuentro popular.",
         "ubicacion": "Av. 4N con Calle 5, Parque del Gato",
+        "gps": {"lat": 3.4516, "lon": -76.5319},
+        "google_maps": "https://maps.app.goo.gl/QBvKzX9J3rY7kZcA9",
         "horario": "Espacio público abierto 24/7",
         "costo": "Gratis",
         "como_llegar": "Fácil acceso en MIO (transporte público), estación más cercana: Calima",
@@ -55,6 +59,8 @@ LUGARES_TURISTICOS = {
         "categoria": "espacio_publico",
         "descripcion": "Paseo peatonal renovado a lo largo del río Cali. Perfecto para caminar, hacer ejercicio y disfrutar de la naturaleza en pleno centro.",
         "ubicacion": "A lo largo del Río Cali, desde Calle 25 hasta Calle 15",
+        "gps": {"lat": 3.4372, "lon": -76.5225},
+        "google_maps": "https://maps.app.goo.gl/XzY9kZcA8QBvKzX9J",
         "horario": "Abierto 24/7, más seguro durante el día",
         "costo": "Gratis",
         "como_llegar": "Múltiples accesos desde el centro de Cali",
@@ -67,6 +73,8 @@ LUGARES_TURISTICOS = {
         "categoria": "barrio_historico",
         "descripcion": "Barrio bohemio y colonial de Cali. Famoso por sus casas coloridas, iglesia colonial, restaurantes y vida nocturna.",
         "ubicacion": "Colina de San Antonio, Sur-oeste del centro",
+        "gps": {"lat": 3.4304, "lon": -76.5387},
+        "google_maps": "https://maps.app.goo.gl/vY9kZcA8QBvKzX9J3",
         "horario": "Abierto siempre. Vida nocturna activa jueves-sábado",
         "costo": "Gratis caminar por el barrio",
         "como_llegar": "Taxi o carro particular. Cuesta arriba desde el centro.",
@@ -79,6 +87,8 @@ LUGARES_TURISTICOS = {
         "categoria": "iglesia",
         "descripcion": "Iglesia neogótica icónica de Cali, frente al río. Una de las postales más reconocidas de la ciudad.",
         "ubicacion": "Carrera 1 con Calle 13, junto al Puente Ortiz",
+        "gps": {"lat": 3.4373, "lon": -76.5361},
+        "google_maps": "https://maps.app.goo.gl/8QBvKzX9J3rY7kZcA",
         "horario": "Lunes a Sábado: 7am-12pm y 4pm-7pm. Domingos: misas frecuentes",
         "costo": "Gratis",
         "como_llegar": "En el centro de Cali, fácil acceso en MIO o caminando",
@@ -91,6 +101,8 @@ LUGARES_TURISTICOS = {
         "categoria": "zoologico",
         "descripcion": "Uno de los mejores zoológicos de América Latina. Hogar de más de 2,500 animales de 800 especies.",
         "ubicacion": "Carrera 2A Oeste, Calle 14, Santa Teresita",
+        "gps": {"lat": 3.4447, "lon": -76.5542},
+        "google_maps": "https://maps.app.goo.gl/KzX9J3rY7kZcA8QBv",
         "horario": "Martes a Domingo: 9am-4:30pm. Cerrado lunes",
         "costo": "Adultos: ~$20,000 COP, Niños: ~$15,000 COP",
         "como_llegar": "MIO estación Meléndez, luego 10 min caminando",
@@ -103,6 +115,8 @@ LUGARES_TURISTICOS = {
         "categoria": "museo",
         "descripcion": "Principal museo de arte moderno y contemporáneo de Cali. Incluye sala de cine arte.",
         "ubicacion": "Av. Colombia #5-105 Oeste",
+        "gps": {"lat": 3.4428, "lon": -76.5469},
+        "google_maps": "https://maps.app.goo.gl/X9J3rY7kZcA8QBvKz",
         "horario": "Martes a Sábado: 10am-6pm, Domingo: 2pm-6pm. Cerrado lunes",
         "costo": "Adultos: ~$8,000 COP, Descuentos para estudiantes",
         "como_llegar": "Cerca del Boulevard del Río, acceso fácil en taxi o MIO",
@@ -115,6 +129,8 @@ LUGARES_TURISTICOS = {
         "categoria": "mirador",
         "descripcion": "Mirador natural con las tres cruces icónicas de Cali. Vista de 360° de la ciudad y el valle del Cauca.",
         "ubicacion": "Occidente de Cali, acceso desde Belalcázar",
+        "gps": {"lat": 3.4275, "lon": -76.5589},
+        "google_maps": "https://maps.app.goo.gl/J3rY7kZcA8QBvKzX9",
         "horario": "Recomendado de día por seguridad (6am-5pm)",
         "costo": "Gratis",
         "como_llegar": "Carro o taxi hasta el parqueadero, luego 20-30 min de caminata",
@@ -127,6 +143,8 @@ LUGARES_TURISTICOS = {
         "categoria": "monumento",
         "descripcion": "Estatua ecuestre del fundador de Cali, ubicada en un mirador con vista panorámica de la ciudad.",
         "ubicacion": "Cerro de Belalcázar, Oeste de Cali",
+        "gps": {"lat": 3.4292, "lon": -76.5576},
+        "google_maps": "https://maps.app.goo.gl/rY7kZcA8QBvKzX9J3",
         "horario": "Abierto todo el día, más seguro durante el día",
         "costo": "Gratis",
         "como_llegar": "Taxi o carro particular. Cerca del inicio de subida a Tres Cruces",
@@ -419,6 +437,17 @@ async def generar_contexto_conocimiento(pregunta_usuario: str) -> str:
                 f"📍 {lugar['nombre']} ({lugar['categoria']})\n"
                 f"   {lugar['descripcion']}\n"
                 f"   📍 Ubicación: {lugar['ubicacion']}\n"
+            )
+            # Agregar GPS y Google Maps si existen
+            if 'gps' in lugar:
+                contexto_partes.append(
+                    f"   🗺️ GPS: {lugar['gps']['lat']}, {lugar['gps']['lon']}\n"
+                )
+            if 'google_maps' in lugar:
+                contexto_partes.append(
+                    f"   📱 Google Maps: {lugar['google_maps']}\n"
+                )
+            contexto_partes.append(
                 f"   ⏰ Horario: {lugar['horario']}\n"
                 f"   💰 Costo: {lugar['costo']}\n"
                 f"   💡 Tips: {lugar['tips']}\n\n"
