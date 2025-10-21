@@ -16,7 +16,7 @@ functions-framework==3.5.0
 # Google Gemini AI
 # - SDK oficial de Google para modelos Gemini
 # - Incluye generacion de texto, chat, embeddings
-# - Version 0.3.x es estable y compatible con Cloud Functions
+# - Version 0.3.2 es estable y funciona con gemini-pro
 google-generativeai==0.3.2
 
 # HTTP Client Asincrono

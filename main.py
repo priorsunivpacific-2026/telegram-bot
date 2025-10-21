@@ -21,6 +21,16 @@ Telegram -> Webhook HTTP -> Cloud Function -> Bot Handlers -> Respuesta -> Teleg
 import os        # Para acceder a variables de entorno
 import json      # Para trabajar con datos JSON (serializar/deserializar)
 import logging   # Para registrar eventos y errores (debugging)
+import asyncio   # Para operaciones asincronas
+
+# Modulos propios - Integracion con Gemini y Database
+from gemini_client import GeminiClient
+from database import (
+    get_or_create_user,
+    save_message,
+    get_conversation_history,
+    save_preference
+)
 
 # Modulos de python-telegram-bot
 # Este es el SDK oficial de Telegram para Python
@@ -60,11 +70,28 @@ logger = logging.getLogger(__name__)
 # BUENA PRACTICA: Nunca hardcodear secretos en el codigo
 # SIEMPRE usar variables de entorno o servicios de secrets
 TELEGRAM_TOKEN = os.environ.get('TELEGRAM_TOKEN')
+GEMINI_API_KEY = os.environ.get('GEMINI_API_KEY')
+DEFAULT_LANGUAGE = os.environ.get('DEFAULT_LANGUAGE', 'es')
 
 # Validacion temprana: fallar rapido si no hay configuracion
 if not TELEGRAM_TOKEN:
     raise ValueError("TELEGRAM_TOKEN no esta configurado en las variables de entorno")
-# Esto previene errores confusos mas adelante
+# NOTA: GEMINI_API_KEY se valida al crear GeminiClient (dentro de webhook)
+
+# Variable global para reutilizar el cliente de Gemini entre requests
+# Se inicializa en el primer request (lazy initialization)
+_gemini_client = None
+
+
+def get_gemini_client():
+    """
+    Obtiene el cliente de Gemini (Singleton pattern).
+    Se inicializa solo la primera vez que se llama.
+    """
+    global _gemini_client
+    if _gemini_client is None:
+        _gemini_client = GeminiClient()
+    return _gemini_client
 
 
 # ============================================================================
@@ -76,44 +103,43 @@ if not TELEGRAM_TOKEN:
 
 async def start_command(update: Update, context):
     """
-    Handler para el comando /start
+    Handler para el comando /start - CON INTEGRACION DE DATABASE
 
-    Este es tipicamente el primer comando que un usuario envia.
-    Debe ser amigable y explicar que hace el bot.
-
-    PARAMETROS:
-    - update: Objeto con toda la informacion del mensaje recibido
-    - context: Contexto de la conversacion (datos del usuario, bot, etc.)
-
-    PATRON DE USO:
-    1. Extraer informacion del update
-    2. Preparar la respuesta
-    3. Enviar la respuesta con await (operacion asincrona)
+    FASE 2.2: Ahora registramos al usuario en la base de datos
+    y personalizamos el mensaje de bienvenida turistico.
     """
-    # update.effective_user contiene info del usuario que envio el mensaje
     user = update.effective_user
 
-    # f-strings permiten interpolar variables en strings
-    # \n\n crea saltos de linea para mejor legibilidad
-    welcome_text = (
-        f"Hola {user.first_name}!\n\n"
-        "Soy un bot de ejemplo corriendo en GCP Cloud Functions.\n\n"
-        "Comandos disponibles:\n"
-        "/start - Mensaje de bienvenida\n"
-        "/help - Ver ayuda\n"
-        "/info - Informacion del bot\n"
-        "/button - Ver botones inline\n"
-        "/echo [texto] - Repetir texto\n"
+    # PASO 1: Registrar usuario en base de datos
+    # get_or_create_user retorna el usuario existente o crea uno nuevo
+    db_user = await get_or_create_user(
+        telegram_id=user.id,
+        username=user.username,
+        first_name=user.first_name,
+        language=user.language_code or DEFAULT_LANGUAGE
     )
 
-    # await es OBLIGATORIO para operaciones asincronas
-    # reply_text envia una respuesta al chat donde se recibio el mensaje
+    # PASO 2: Mensaje de bienvenida personalizado para bot turistico
+    welcome_text = (
+        f"Hola {user.first_name}! Bienvenido a Cali!\n\n"
+        "Soy tu asistente turistico inteligente de Santiago de Cali.\n"
+        "Puedo ayudarte con:\n\n"
+        "- Recomendaciones de lugares turisticos\n"
+        "- Eventos y actividades culturales\n"
+        "- Gastronomia y restaurantes\n"
+        "- Informacion sobre transporte\n"
+        "- Historia y cultura de Cali\n\n"
+        "Simplemente escribeme tu pregunta y te ayudare!\n\n"
+        "Comandos utiles:\n"
+        "/help - Ver ayuda completa\n"
+        "/info - Ver tu informacion\n"
+    )
+
     await update.message.reply_text(welcome_text)
 
-    # COMO ADAPTAR:
-    # - Cambia welcome_text para tu caso de uso
-    # - Agrega logica de base de datos: guardar nuevo usuario
-    # - Envia mensajes multimedia: await update.message.reply_photo(...)
+    # PASO 3: Guardar este mensaje en el historial
+    await save_message(user.id, 'user', '/start')
+    await save_message(user.id, 'assistant', welcome_text)
 
 
 async def help_command(update: Update, context):
@@ -307,72 +333,85 @@ async def button_callback(update: Update, context):
 
 async def handle_message(update: Update, context):
     """
-    Handler para mensajes de texto NORMALES (no comandos)
+    Handler para mensajes de texto - INTEGRACION CON GEMINI AI
 
-    Este es un "catch-all" para cualquier texto que no sea un comando.
-    Aqui puedes implementar:
-    - Conversaciones con IA
-    - Busquedas de informacion
-    - Procesamiento de lenguaje natural
-    - Maquinas de estado (conversaciones multi-paso)
+    FASE 2.2: Ahora usamos Gemini para generar respuestas inteligentes
+    con memoria de conversacion y contexto de usuario.
+
+    FLUJO:
+    1. Obtener usuario de BD
+    2. Recuperar historial de conversacion (contexto)
+    3. Enviar mensaje a Gemini con contexto
+    4. Recibir respuesta de Gemini
+    5. Guardar mensaje y respuesta en BD
+    6. Enviar respuesta al usuario
     """
-    # Convertir a minusculas para comparaciones case-insensitive
-    text = update.message.text.lower()
-    user = update.effective_user.first_name
+    user = update.effective_user
+    user_message = update.message.text
 
-    # Sistema simple de respuestas basado en PALABRAS CLAVE
-    # Esto es un NLP (Natural Language Processing) muy basico
-
-    # Detectar saludos
-    if 'hola' in text or 'hey' in text:
-        await update.message.reply_text(f"Hola {user}! Como estas?")
-
-    # Detectar despedidas
-    elif 'adios' in text or 'chao' in text:
-        await update.message.reply_text(f"Hasta luego {user}!")
-
-    # Detectar agradecimientos
-    elif 'gracias' in text:
-        await update.message.reply_text("De nada!")
-
-    # Detectar preguntas (contienen '?')
-    elif '?' in text:
-        await update.message.reply_text(
-            "Interesante pregunta...\n"
-            "Usa /help para ver que puedo hacer."
+    try:
+        # PASO 1: Asegurar que el usuario existe en BD
+        db_user = await get_or_create_user(
+            telegram_id=user.id,
+            username=user.username,
+            first_name=user.first_name,
+            language=user.language_code or DEFAULT_LANGUAGE
         )
 
-    # Respuesta por defecto
-    else:
-        await update.message.reply_text(
-            f"Recibi tu mensaje: '{text}'\n"
-            "Usa /help para ver los comandos disponibles."
+        # PASO 2: Obtener historial de conversacion para contexto
+        # Limitamos a ultimos 10 mensajes para no sobrecargar el prompt
+        conversation_history = await get_conversation_history(
+            user_id=user.id,
+            limit=10
         )
 
-    # COMO MEJORAR ESTE HANDLER:
-    #
-    # 1. INTEGRACION CON IA:
-    #    from openai import OpenAI
-    #    respuesta = openai.chat.completions.create(
-    #        model="gpt-4",
-    #        messages=[{"role": "user", "content": text}]
-    #    )
-    #
-    # 2. MAQUINA DE ESTADOS (conversaciones):
-    #    estado = context.user_data.get('estado', 'inicio')
-    #    if estado == 'esperando_nombre':
-    #        context.user_data['nombre'] = text
-    #        context.user_data['estado'] = 'esperando_edad'
-    #
-    # 3. BUSQUEDA EN BASE DE DATOS:
-    #    resultados = buscar_en_db(text)
-    #    if resultados:
-    #        await update.message.reply_text(f"Encontre: {resultados}")
-    #
-    # 4. EXPRESIONES REGULARES:
-    #    import re
-    #    if re.match(r'\d{4}-\d{2}-\d{2}', text):  # Fecha formato YYYY-MM-DD
-    #        fecha = datetime.strptime(text, '%Y-%m-%d')
+        # PASO 3: Enviar mensaje a Gemini con todo el contexto
+        logger.info(f"Usuario {user.id} envio: {user_message}")
+
+        # Mostrar indicador de "escribiendo..." mientras Gemini procesa
+        await update.message.chat.send_action("typing")
+
+        # Obtener cliente de Gemini (lazy initialization)
+        gemini = get_gemini_client()
+
+        # Llamar a Gemini con el mensaje del usuario
+        gemini_response = await gemini.generate_response(
+            user_message=user_message,
+            conversation_history=conversation_history,
+            language=db_user.get('language', 'es'),
+            knowledge_context=None  # FASE 3: Aqui agregaremos contexto de Cali
+        )
+
+        logger.info(f"Gemini respondio: {gemini_response[:100]}...")
+
+        # PASO 4: Guardar mensaje del usuario y respuesta en BD
+        await save_message(user.id, 'user', user_message)
+        await save_message(user.id, 'assistant', gemini_response)
+
+        # PASO 5: Enviar respuesta al usuario
+        # Dividir mensajes largos (Telegram tiene limite de 4096 caracteres)
+        if len(gemini_response) > 4000:
+            # Dividir en chunks
+            chunks = [gemini_response[i:i+4000]
+                     for i in range(0, len(gemini_response), 4000)]
+            for chunk in chunks:
+                await update.message.reply_text(chunk)
+        else:
+            await update.message.reply_text(gemini_response)
+
+    except Exception as e:
+        # Manejo de errores especifico para Gemini
+        logger.error(f"Error en handle_message con Gemini: {str(e)}", exc_info=True)
+        await update.message.reply_text(
+            "Disculpa, tuve un problema procesando tu mensaje. "
+            "Por favor intenta de nuevo en un momento."
+        )
+
+    # FASE 3: Aqui agregaremos:
+    # - Scraping de informacion de VisitCali.travel
+    # - Base de conocimiento de lugares turisticos
+    # - Informacion de eventos en tiempo real
+    # - Recomendaciones personalizadas basadas en preferencias
 
 
 # ============================================================================
@@ -512,8 +551,6 @@ def webhook(request):
             # ================================================================
             # PASO 4: PROCESAMIENTO ASINCRONO (LA PARTE CRITICA)
             # ================================================================
-
-            import asyncio
 
             # Definir una funcion async que hace el trabajo
             async def process():

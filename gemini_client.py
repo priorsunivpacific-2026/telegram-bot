@@ -167,7 +167,9 @@ class GeminiClient:
         genai.configure(api_key=api_key)
 
         # Parametros del modelo
-        self.model_name = os.environ.get('GEMINI_MODEL', 'gemini-1.5-flash')
+        # Usar gemini-pro-latest que SI existe en la API actual
+        # Ver lista de modelos disponibles en la API
+        self.model_name = os.environ.get('GEMINI_MODEL', 'gemini-pro-latest')
         self.temperature = float(os.environ.get('GEMINI_TEMPERATURE', '0.7'))
         self.max_tokens = int(os.environ.get('GEMINI_MAX_TOKENS', '2048'))
 
@@ -202,11 +204,9 @@ class GeminiClient:
         ]
 
         # Crear instancia del modelo
-        self.model = genai.GenerativeModel(
-            model_name=self.model_name,
-            generation_config=self.generation_config,
-            safety_settings=self.safety_settings,
-        )
+        # No incluir generation_config y safety_settings en el constructor
+        # Se pasaran en cada llamada a generate_content
+        self.model = genai.GenerativeModel(model_name=self.model_name)
 
         logger.info(f"GeminiClient inicializado: {self.model_name}")
 
@@ -252,9 +252,21 @@ class GeminiClient:
 
             logger.info(f"Enviando prompt a Gemini ({len(full_prompt)} chars)")
 
-            # Generar respuesta
-            # generate_content() es la funcion principal de Gemini SDK
-            response = await self.model.generate_content_async(full_prompt)
+            # Generar respuesta de forma sincrona
+            # Usamos la version sincrona en lugar de async para evitar problemas con event loop
+            import asyncio
+            loop = asyncio.get_event_loop()
+
+            # Ejecutar en thread pool para no bloquear
+            # Pasamos generation_config y safety_settings aqui
+            response = await loop.run_in_executor(
+                None,
+                lambda: self.model.generate_content(
+                    full_prompt,
+                    generation_config=self.generation_config,
+                    safety_settings=self.safety_settings
+                )
+            )
 
             # Extraer texto de la respuesta
             if response and response.text:
