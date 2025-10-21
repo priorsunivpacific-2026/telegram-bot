@@ -31,6 +31,7 @@ from database import (
     get_conversation_history,
     save_preference
 )
+from knowledge_base import generar_contexto_conocimiento
 
 # Modulos de python-telegram-bot
 # Este es el SDK oficial de Telegram para Python
@@ -374,12 +375,16 @@ async def handle_message(update: Update, context):
         # Obtener cliente de Gemini (lazy initialization)
         gemini = get_gemini_client()
 
-        # Llamar a Gemini con el mensaje del usuario
+        # FASE 3: Generar contexto de knowledge base basado en la pregunta
+        # FASE 3.2: Ahora incluye scraping de eventos en tiempo real
+        knowledge_context = await generar_contexto_conocimiento(user_message)
+
+        # Llamar a Gemini con el mensaje del usuario y contexto de Cali
         gemini_response = await gemini.generate_response(
             user_message=user_message,
             conversation_history=conversation_history,
             language=db_user.get('language', 'es'),
-            knowledge_context=None  # FASE 3: Aqui agregaremos contexto de Cali
+            knowledge_context=knowledge_context
         )
 
         logger.info(f"Gemini respondio: {gemini_response[:100]}...")
