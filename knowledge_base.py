@@ -161,6 +161,34 @@ EVENTOS = [
         "descripcion": "Reunión de amantes de la salsa y coleccionistas de música. Incluye conferencias, intercambio de discos y bailoteca.",
         "actividades": ["Intercambio de vinilos", "Charlas sobre salsa", "Baile", "Exposiciones"],
         "keywords": ["melomanos", "coleccionistas", "salsa", "musica", "vinilos"]
+    },
+    {
+        "nombre": "Salsotecas y Vida Nocturna - Fines de Semana",
+        "fecha": "Jueves a Sábado (semanal)",
+        "descripcion": "Cali tiene vida nocturna de salsa todos los fines de semana. Lugares como Zaperoco, Topa Tolondra, Tin Tin Deo y más ofrecen música en vivo.",
+        "actividades": ["Salsa en vivo", "Shows de baile", "DJ de salsa", "Escuelas de baile"],
+        "keywords": ["salsa", "bailar", "discoteca", "noche", "fin de semana"]
+    },
+    {
+        "nombre": "Mercado de Pulgas de San Antonio - Domingos",
+        "fecha": "Todos los domingos",
+        "descripcion": "Mercado artesanal y de antigüedades en el barrio San Antonio. Artesanías, comida, música en vivo.",
+        "actividades": ["Artesanías", "Antigüedades", "Comida típica", "Música"],
+        "keywords": ["mercado", "san antonio", "artesanias", "domingo"]
+    },
+    {
+        "nombre": "Ciclovía - Domingos y Festivos",
+        "fecha": "Todos los domingos y festivos (7am-1pm)",
+        "descripcion": "Cierran calles principales para ciclistas, patinadores y caminantes. Recorre el Boulevard del Río Cali, Avenida Colombia y más.",
+        "actividades": ["Ciclismo", "Patinaje", "Caminata", "Ejercicio"],
+        "keywords": ["ciclovia", "domingo", "bicicleta", "deporte", "ejercicio"]
+    },
+    {
+        "nombre": "Galerías - Mercado de Alameda",
+        "fecha": "Todos los días (especialmente fines de semana)",
+        "descripcion": "El mercado más grande de Cali. Frutas tropicales, jugos, comida típica y ambiente popular caleño.",
+        "actividades": ["Mercado", "Frutas tropicales", "Jugos naturales", "Comida típica"],
+        "keywords": ["galerias", "alameda", "mercado", "frutas", "jugos"]
     }
 ]
 

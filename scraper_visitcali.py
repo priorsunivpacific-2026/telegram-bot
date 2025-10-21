@@ -52,11 +52,12 @@ async def scrape_eventos_visitcali() -> List[Dict]:
     """
     eventos = []
 
-    # URLs a intentar
+    # URLs específicas de VisitCali a intentar
     urls_to_try = [
-        "https://www.visitcali.co/",
-        "https://www.visitcali.co/eventos",
-        "https://www.visitcali.co/agenda"
+        "https://www.visitcali.co/agenda",  # Agenda semanal
+        "https://www.visitcali.co/eventos",  # Página de eventos
+        "https://www.visitcali.co/category/eventos",  # Categoría eventos
+        "https://www.visitcali.co/",  # Homepage como fallback
     ]
 
     # Configuración de httpx
@@ -109,18 +110,25 @@ def _extraer_eventos_de_soup(soup: BeautifulSoup, base_url: str) -> List[Dict]:
     eventos = []
 
     # Estrategia 1: Buscar por clases de eventos
+    # Selectores específicos para VisitCali (WordPress)
     selectores = [
-        # Selectores comunes para eventos
+        # WordPress típico
+        'article',  # Posts de WordPress
+        '.post',
+        '.entry',
+        '.blog-post',
+        # Eventos específicos
         'div[class*="event"]',
         'div[class*="evento"]',
         'article[class*="event"]',
         'div[class*="agenda"]',
         'div[class*="card"]',
-        # Selectores específicos que podría usar VisitCali
         '.event-item',
         '.evento-item',
         '.agenda-item',
-        '.post-item',
+        # Tribe Events (plugin común)
+        '.tribe-events-list-event',
+        '.type-tribe_events',
     ]
 
     for selector in selectores:
@@ -130,15 +138,24 @@ def _extraer_eventos_de_soup(soup: BeautifulSoup, base_url: str) -> List[Dict]:
             try:
                 # Extraer título
                 titulo = None
-                titulo_tags = elemento.select('h1, h2, h3, h4, .title, .titulo, .event-title')
+                titulo_tags = elemento.select('h1, h2, h3, h4, h5, .title, .titulo, .event-title, .entry-title, .post-title, a.titulo')
                 if titulo_tags:
                     titulo = titulo_tags[0].get_text(strip=True)
 
+                # Si no hay título, intentar con el primer link
+                if not titulo:
+                    link_tags = elemento.select('a')
+                    if link_tags:
+                        titulo = link_tags[0].get_text(strip=True)
+
                 # Extraer fecha
                 fecha = None
-                fecha_tags = elemento.select('.date, .fecha, time, [class*="date"]')
+                fecha_tags = elemento.select('.date, .fecha, time, [class*="date"], .event-date, .post-date, [datetime]')
                 if fecha_tags:
                     fecha = fecha_tags[0].get_text(strip=True)
+                    # Si tiene atributo datetime, usarlo
+                    if not fecha and fecha_tags[0].get('datetime'):
+                        fecha = fecha_tags[0].get('datetime')
 
                 # Extraer descripción
                 descripcion = None
