@@ -32,6 +32,7 @@ from database import (
     save_preference
 )
 from knowledge_base import generar_contexto_conocimiento
+from translations import get_text, SUPPORTED_LANGUAGES
 
 # Modulos de python-telegram-bot
 # Este es el SDK oficial de Telegram para Python
@@ -104,15 +105,14 @@ def get_gemini_client():
 
 async def start_command(update: Update, context):
     """
-    Handler para el comando /start - CON INTEGRACION DE DATABASE
+    Handler para el comando /start - CON MULTIIDIOMA
 
-    FASE 2.2: Ahora registramos al usuario en la base de datos
-    y personalizamos el mensaje de bienvenida turistico.
+    FASE 4: Soporte multiidioma (Espanol/Ingles)
+    Detecta idioma del usuario y muestra mensaje en su idioma.
     """
     user = update.effective_user
 
     # PASO 1: Registrar usuario en base de datos
-    # get_or_create_user retorna el usuario existente o crea uno nuevo
     db_user = await get_or_create_user(
         telegram_id=user.id,
         username=user.username,
@@ -120,53 +120,76 @@ async def start_command(update: Update, context):
         language=user.language_code or DEFAULT_LANGUAGE
     )
 
-    # PASO 2: Mensaje de bienvenida personalizado para bot turistico
+    # PASO 2: Obtener idioma del usuario (es/en)
+    user_lang = db_user.get('language', 'es')
+    if user_lang not in SUPPORTED_LANGUAGES:
+        user_lang = 'es'
+
+    # PASO 3: Construir mensaje de bienvenida usando traducciones
     welcome_text = (
-        f"Hola {user.first_name}! Bienvenido a Cali!\n\n"
-        "Soy tu asistente turistico inteligente de Santiago de Cali.\n"
-        "Puedo ayudarte con:\n\n"
-        "- Recomendaciones de lugares turisticos\n"
-        "- Eventos y actividades culturales\n"
-        "- Gastronomia y restaurantes\n"
-        "- Informacion sobre transporte\n"
-        "- Historia y cultura de Cali\n\n"
-        "Simplemente escribeme tu pregunta y te ayudare!\n\n"
-        "Comandos utiles:\n"
-        "/help - Ver ayuda completa\n"
-        "/info - Ver tu informacion\n"
+        f"{get_text('welcome_greeting', user_lang, name=user.first_name)}\n\n"
+        f"{get_text('welcome_intro', user_lang)}\n"
+        f"{get_text('welcome_capabilities', user_lang)}\n\n"
+        f"{get_text('capability_places', user_lang)}\n"
+        f"{get_text('capability_events', user_lang)}\n"
+        f"{get_text('capability_food', user_lang)}\n"
+        f"{get_text('capability_transport', user_lang)}\n"
+        f"{get_text('capability_culture', user_lang)}\n"
+        f"{get_text('capability_directions', user_lang)}\n\n"
+        f"{get_text('welcome_instructions', user_lang)}\n\n"
+        f"{get_text('useful_commands', user_lang)}\n"
+        f"{get_text('cmd_help', user_lang)}\n"
+        f"{get_text('cmd_info', user_lang)}\n"
+        f"{get_text('cmd_language', user_lang)}\n"
     )
 
     await update.message.reply_text(welcome_text)
 
-    # PASO 3: Guardar este mensaje en el historial
+    # PASO 4: Guardar en historial
     await save_message(user.id, 'user', '/start')
     await save_message(user.id, 'assistant', welcome_text)
 
 
 async def help_command(update: Update, context):
     """
-    Handler para el comando /help
+    Handler para el comando /help - CON MULTIIDIOMA
 
-    Muestra ayuda sobre como usar el bot.
-    Este ejemplo usa Markdown para formatear el texto.
+    FASE 4: Muestra ayuda en el idioma del usuario.
     """
-    help_text = (
-        "*Ayuda del Bot*\n\n"  # *texto* = negrita en Markdown
-        "Este bot puede hacer lo siguiente:\n"
-        "- Responder a comandos\n"
-        "- Procesar mensajes de texto\n"
-        "- Mostrar botones interactivos\n"
-        "- Y mucho mas!\n\n"
-        "Envia /start para comenzar"
+    user = update.effective_user
+
+    # Obtener usuario de la base de datos
+    db_user = await get_or_create_user(
+        telegram_id=user.id,
+        username=user.username,
+        first_name=user.first_name,
+        language=user.language_code or DEFAULT_LANGUAGE
     )
 
-    # parse_mode='Markdown' permite usar formato especial:
-    # *negrita* _italica_ `codigo` [link](url)
-    await update.message.reply_text(help_text, parse_mode='Markdown')
+    user_lang = db_user.get('language', 'es')
+    if user_lang not in SUPPORTED_LANGUAGES:
+        user_lang = 'es'
 
-    # ALTERNATIVAS:
-    # - parse_mode='HTML' para usar <b>negrita</b> <i>italica</i>
-    # - parse_mode='MarkdownV2' (version mas estricta, requiere escapar caracteres)
+    # Construir texto de ayuda usando traducciones
+    help_text = (
+        f"{get_text('help_title', user_lang)}\n\n"
+        f"{get_text('help_intro', user_lang)}\n"
+        f"{get_text('help_places', user_lang)}\n"
+        f"{get_text('help_events', user_lang)}\n"
+        f"{get_text('help_food', user_lang)}\n"
+        f"{get_text('help_directions', user_lang)}\n"
+        f"{get_text('help_languages', user_lang)}\n\n"
+        f"{get_text('help_examples', user_lang)}\n"
+        f"{get_text('help_ex1', user_lang)}\n"
+        f"{get_text('help_ex2', user_lang)}\n"
+        f"{get_text('help_ex3', user_lang)}\n"
+        f"{get_text('help_ex4', user_lang)}\n\n"
+        f"{get_text('cmd_help', user_lang)}\n"
+        f"{get_text('cmd_info', user_lang)}\n"
+        f"{get_text('cmd_language', user_lang)}"
+    )
+
+    await update.message.reply_text(help_text)
 
 
 async def info_command(update: Update, context):
@@ -195,6 +218,76 @@ async def info_command(update: Update, context):
     # - update.effective_user.last_name
     # - update.effective_user.language_code (ej: 'es', 'en')
     # - update.message.date (timestamp del mensaje)
+
+
+async def language_command(update: Update, context):
+    """
+    Handler para el comando /language - FASE 4 UX
+
+    Permite al usuario cambiar el idioma del bot con inline keyboard.
+    Muestra botones para seleccionar Espanol o Ingles.
+    """
+    user = update.effective_user
+
+    # Obtener idioma actual
+    db_user = await get_or_create_user(
+        telegram_id=user.id,
+        username=user.username,
+        first_name=user.first_name,
+        language=user.language_code or DEFAULT_LANGUAGE
+    )
+
+    user_lang = db_user.get('language', 'es')
+
+    # Crear inline keyboard con botones de idiomas
+    keyboard = [
+        [
+            InlineKeyboardButton(
+                get_text('btn_spanish', user_lang),
+                callback_data='lang_es'
+            ),
+            InlineKeyboardButton(
+                get_text('btn_english', user_lang),
+                callback_data='lang_en'
+            )
+        ]
+    ]
+    reply_markup = InlineKeyboardMarkup(keyboard)
+
+    # Enviar mensaje con botones
+    await update.message.reply_text(
+        get_text('language_select', user_lang),
+        reply_markup=reply_markup
+    )
+
+
+async def language_callback(update: Update, context):
+    """
+    Handler para callbacks de botones de idioma.
+
+    Cuando el usuario presiona un boton de idioma,
+    se actualiza su preferencia en la base de datos.
+    """
+    query = update.callback_query
+    user = query.from_user
+
+    # Extraer idioma seleccionado del callback_data
+    # callback_data format: 'lang_es' o 'lang_en'
+    selected_lang = query.data.split('_')[1]
+
+    # Actualizar idioma en base de datos
+    db_user = await get_or_create_user(
+        telegram_id=user.id,
+        username=user.username,
+        first_name=user.first_name,
+        language=selected_lang
+    )
+
+    # Confirmar cambio al usuario
+    await query.answer()
+    await query.edit_message_text(
+        text=get_text('language_changed', selected_lang)
+    )
 
 
 async def echo_command(update: Update, context):
@@ -511,10 +604,13 @@ def webhook(request):
         application.add_handler(CommandHandler("start", start_command))
         application.add_handler(CommandHandler("help", help_command))
         application.add_handler(CommandHandler("info", info_command))
+        application.add_handler(CommandHandler("language", language_command))
         application.add_handler(CommandHandler("echo", echo_command))
         application.add_handler(CommandHandler("button", button_command))
 
         # Handler de CALLBACKS (clicks en botones)
+        # IMPORTANTE: Los callbacks de language deben ir primero para matchear 'lang_*'
+        application.add_handler(CallbackQueryHandler(language_callback, pattern='^lang_'))
         application.add_handler(CallbackQueryHandler(button_callback))
 
         # Handler de MENSAJES DE TEXTO normales
