@@ -33,6 +33,7 @@ from database import (
 )
 from knowledge_base import generar_contexto_conocimiento, LUGARES_TURISTICOS, EVENTOS
 from translations import get_text, SUPPORTED_LANGUAGES
+from mcp_orchestrator import get_orchestrator, UserContext
 
 # Modulos de python-telegram-bot
 # Este es el SDK oficial de Telegram para Python
@@ -704,18 +705,21 @@ async def button_callback(update: Update, context):
 
 async def handle_message(update: Update, context):
     """
-    Handler para mensajes de texto - INTEGRACION CON GEMINI AI
+    Handler para mensajes de texto - CON MCP ORCHESTRATOR
 
-    FASE 2.2: Ahora usamos Gemini para generar respuestas inteligentes
-    con memoria de conversacion y contexto de usuario.
+    FASE 6: MCP (Model Context Protocol) coordina inteligentemente:
+    - Detection de intent
+    - Seleccion de herramientas
+    - Enriquecimiento de contexto
+    - Orquestacion de respuesta
 
-    FLUJO:
-    1. Obtener usuario de BD
-    2. Recuperar historial de conversacion (contexto)
-    3. Enviar mensaje a Gemini con contexto
-    4. Recibir respuesta de Gemini
-    5. Guardar mensaje y respuesta en BD
-    6. Enviar respuesta al usuario
+    FLUJO MCP:
+    1. Obtener usuario y contexto
+    2. MCP detecta intent automaticamente
+    3. MCP selecciona tools apropiadas
+    4. MCP enriquece contexto para Gemini
+    5. Gemini genera respuesta optimizada
+    6. Guardar y responder
     """
     user = update.effective_user
     user_message = update.message.text
@@ -729,34 +733,57 @@ async def handle_message(update: Update, context):
             language=user.language_code or DEFAULT_LANGUAGE
         )
 
-        # PASO 2: Obtener historial de conversacion para contexto
-        # Limitamos a ultimos 10 mensajes para no sobrecargar el prompt
+        # PASO 2: Obtener historial de conversacion
         conversation_history = await get_conversation_history(
             user_id=user.id,
             limit=10
         )
 
-        # PASO 3: Enviar mensaje a Gemini con todo el contexto
         logger.info(f"Usuario {user.id} envio: {user_message}")
 
-        # Mostrar indicador de "escribiendo..." mientras Gemini procesa
+        # Mostrar indicador de "escribiendo..."
         await update.message.chat.send_action("typing")
 
-        # Obtener cliente de Gemini (lazy initialization)
-        gemini = get_gemini_client()
-
-        # FASE 3: Generar contexto de knowledge base basado en la pregunta
-        # FASE 3.2: Ahora incluye scraping de eventos en tiempo real
-        knowledge_context = await generar_contexto_conocimiento(user_message)
-
-        # Llamar a Gemini con el mensaje del usuario y contexto de Cali
-        gemini_response = await gemini.generate_response(
-            user_message=user_message,
-            conversation_history=conversation_history,
+        # PASO 3: FASE 6 - Crear UserContext para MCP
+        user_context = UserContext(
+            user_id=user.id,
             language=db_user.get('language', 'es'),
-            knowledge_context=knowledge_context
+            conversation_history=conversation_history
         )
 
+        # PASO 4: Generar knowledge context (base)
+        knowledge_context = await generar_contexto_conocimiento(user_message)
+
+        # PASO 5: FASE 6 - MCP ORCHESTRATION
+        # El MCP detecta intent, selecciona tools, y enriquece contexto
+        orchestrator = get_orchestrator()
+
+        # Obtener cliente de Gemini
+        gemini = get_gemini_client()
+
+        # Crear wrapper function para Gemini
+        async def gemini_wrapper(user_message, conversation_history, language, knowledge_context):
+            return await gemini.generate_response(
+                user_message=user_message,
+                conversation_history=conversation_history,
+                language=language,
+                knowledge_context=knowledge_context
+            )
+
+        # Orquestar toda la interaccion
+        orchestration_result = await orchestrator.orchestrate(
+            user_message=user_message,
+            user_context=user_context,
+            knowledge_context=knowledge_context,
+            gemini_generate_func=gemini_wrapper
+        )
+
+        gemini_response = orchestration_result.response_text
+
+        # Log de MCP
+        logger.info(f"MCP: intent={orchestration_result.intent_detected.value}, "
+                   f"tools={len(orchestration_result.tools_used)}, "
+                   f"confidence={orchestration_result.confidence:.2f}")
         logger.info(f"Gemini respondio: {gemini_response[:100]}...")
 
         # PASO 4: Guardar mensaje del usuario y respuesta en BD
