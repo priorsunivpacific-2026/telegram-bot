@@ -273,12 +273,26 @@ class GeminiClient:
             )
 
             # Extraer texto de la respuesta
-            if response and response.text:
-                logger.info("Respuesta recibida de Gemini exitosamente")
-                return response.text.strip()
-            else:
-                logger.warning("Gemini no retorno texto")
-                return self._get_fallback_response(language)
+            # Manejo robusto para respuestas multi-part de Gemini
+            if response:
+                try:
+                    # Intentar acceso simple primero
+                    text = response.text
+                    logger.info("Respuesta recibida de Gemini exitosamente")
+                    return text.strip()
+                except (ValueError, AttributeError):
+                    # Si falla, extraer de parts manualmente
+                    try:
+                        parts = response.candidates[0].content.parts
+                        text = ''.join(part.text for part in parts if hasattr(part, 'text'))
+                        if text:
+                            logger.info("Respuesta multi-part recibida de Gemini")
+                            return text.strip()
+                    except Exception as e:
+                        logger.warning(f"No se pudo extraer texto de parts: {e}")
+
+            logger.warning("Gemini no retorno texto")
+            return self._get_fallback_response(language)
 
         except Exception as e:
             logger.error(f"Error en Gemini API: {e}", exc_info=True)
