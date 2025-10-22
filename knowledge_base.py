@@ -30,6 +30,23 @@ except ImportError as e:
     RAG_AVAILABLE = False
     logger.warning(f"RAG loader no disponible: {e}")
 
+# Importar APIs de clima y tráfico
+try:
+    from weather_api import generar_contexto_clima
+    WEATHER_API_AVAILABLE = True
+    logger.info("Weather API disponible")
+except ImportError as e:
+    WEATHER_API_AVAILABLE = False
+    logger.warning(f"Weather API no disponible: {e}")
+
+try:
+    from traffic_api import generar_contexto_trafico
+    TRAFFIC_API_AVAILABLE = True
+    logger.info("Traffic API disponible")
+except ImportError as e:
+    TRAFFIC_API_AVAILABLE = False
+    logger.warning(f"Traffic API no disponible: {e}")
+
 # ============================================================================
 # LUGARES TURISTICOS DE CALI
 # ============================================================================
@@ -562,5 +579,27 @@ async def generar_contexto_conocimiento(pregunta_usuario: str) -> str:
                 logger.info(f"Agregado contexto RAG ({len(rag_context)} chars)")
         except Exception as e:
             logger.warning(f"Error obteniendo contexto RAG: {e}")
+
+    # NUEVO: Agregar información del clima si es relevante
+    if WEATHER_API_AVAILABLE:
+        if any(word in pregunta_usuario.lower() for word in ['clima', 'tiempo', 'temperatura', 'lluvia', 'sol', 'calor', 'frio', 'evento']):
+            try:
+                clima_context = await generar_contexto_clima()
+                if clima_context:
+                    contexto_partes.append("\n" + clima_context + "\n")
+                    logger.info("Agregado contexto de clima")
+            except Exception as e:
+                logger.warning(f"Error obteniendo contexto clima: {e}")
+
+    # NUEVO: Agregar información de tráfico si es relevante
+    if TRAFFIC_API_AVAILABLE:
+        if any(word in pregunta_usuario.lower() for word in ['llegar', 'ir', 'ruta', 'transporte', 'trafico', 'bus', 'taxi', 'mio', 'como voy']):
+            try:
+                trafico_context = await generar_contexto_trafico()
+                if trafico_context:
+                    contexto_partes.append("\n" + trafico_context + "\n")
+                    logger.info("Agregado contexto de tráfico")
+            except Exception as e:
+                logger.warning(f"Error obteniendo contexto tráfico: {e}")
 
     return "".join(contexto_partes) if contexto_partes else ""

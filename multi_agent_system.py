@@ -169,20 +169,21 @@ class LugaresAgent:
             )
 
 class EventosAgent:
-    """Agente especializado en eventos culturales"""
+    """Agente especializado en eventos culturales con información de clima"""
 
     def __init__(self):
-        # USAR GeminiClient existente + scraper
+        # USAR GeminiClient existente + scraper + weather API
         from gemini_client import get_gemini_client
         self.gemini = get_gemini_client()
-        logger.info("EventosAgent inicializado con GeminiClient + scraper")
+        logger.info("EventosAgent inicializado con GeminiClient + scraper + Weather API")
 
     async def execute(self, query: str, context: Dict[str, Any]) -> AgentResponse:
-        """Procesa consulta sobre eventos usando scraper + KB"""
+        """Procesa consulta sobre eventos usando scraper + KB + clima"""
 
         try:
             # USAR SCRAPER para eventos actuales
             from scraper_visitcali import obtener_contexto_eventos
+            from weather_api import generar_contexto_clima
 
             eventos_scraped = await obtener_contexto_eventos()
 
@@ -194,17 +195,25 @@ class EventosAgent:
             else:
                 eventos_context = eventos_scraped
 
+            # Obtener información del clima
+            clima_context = await generar_contexto_clima()
+
             # Generar respuesta con GeminiClient
             kb_context = f"""EVENTOS CULTURALES EN CALI:
 
 {eventos_context}
 
+{clima_context}
+
 IMPORTANTE:
 - Menciona SIEMPRE las FECHAS EXACTAS de los eventos
-- Usa formato simple sin asteriscos ni guiones bajos excesivos
-- Ejemplo: "Festival de Salsa: 24 al 27 de octubre 2025"
+- Usa el pronóstico del clima para dar recomendaciones (ej: "Lleva paraguas si hay probabilidad de lluvia")
+- Formato simple sin asteriscos ni guiones bajos excesivos
+- Ejemplo: "Festival de Salsa: 24 al 27 de octubre 2025 (clima esperado: soleado, 28°C)"
 - Responde de forma directa y clara
-- Máximo 3-4 eventos relevantes"""
+- Máximo 3-4 eventos relevantes
+- Si hace calor, recomienda llevar protector solar y agua
+- Si hay probabilidad de lluvia, recomienda paraguas o impermeable"""
 
             # Agregar contexto de memoria si está disponible
             memory_ctx = context.get('memory_context', '')
@@ -221,7 +230,7 @@ IMPORTANTE:
             return AgentResponse(
                 agent_name="EventosAgent",
                 content=response_text,
-                metadata={"scraper_used": bool(eventos_scraped)},
+                metadata={"scraper_used": bool(eventos_scraped), "weather_used": True},
                 success=True
             )
         except Exception as e:
@@ -234,28 +243,69 @@ IMPORTANTE:
             )
 
 class TransporteAgent:
-    """Agente especializado en transporte y rutas"""
+    """Agente especializado en transporte y rutas con datos de tráfico en tiempo real"""
 
     def __init__(self):
-        # USAR GeminiClient existente
+        # USAR GeminiClient existente + Traffic API
         from gemini_client import get_gemini_client
         self.gemini = get_gemini_client()
-        logger.info("TransporteAgent inicializado con GeminiClient")
+        logger.info("TransporteAgent inicializado con GeminiClient + Traffic API")
 
     async def execute(self, query: str, context: Dict[str, Any]) -> AgentResponse:
-        """Procesa consulta sobre transporte"""
-
-        kb_context = """Eres experto en transporte en Cali.
-
-Da información sobre:
-- Rutas recomendadas
-- Opciones de transporte (MIO, taxi, Uber)
-- Tiempo estimado
-- Consejos de seguridad
-
-Formato: Markdown, máximo 2 párrafos."""
+        """Procesa consulta sobre transporte con datos de tráfico en tiempo real"""
 
         try:
+            # Importar traffic_api
+            from traffic_api import generar_contexto_trafico, obtener_lugares_disponibles
+
+            # Intentar extraer origen y destino de la consulta
+            query_lower = query.lower()
+            lugares = obtener_lugares_disponibles()
+
+            # Buscar lugares mencionados en la consulta
+            origen_encontrado = None
+            destino_encontrado = None
+
+            for lugar in lugares:
+                lugar_norm = lugar.replace('_', ' ')
+                if lugar_norm in query_lower:
+                    if not origen_encontrado:
+                        origen_encontrado = lugar
+                    elif not destino_encontrado:
+                        destino_encontrado = lugar
+
+            # Obtener contexto de tráfico
+            if origen_encontrado and destino_encontrado:
+                trafico_context = await generar_contexto_trafico(origen_encontrado, destino_encontrado)
+            else:
+                # Si no se encuentran lugares específicos, mostrar estado general
+                trafico_context = await generar_contexto_trafico()
+
+            kb_context = f"""Eres experto en transporte en Cali, Colombia.
+
+DATOS DE TRÁFICO EN TIEMPO REAL:
+{trafico_context}
+
+INFORMACIÓN BASE:
+- Sistema MIO (Masivo Integrado de Occidente): Sistema de transporte masivo
+- Taxis amarillos: Seguros y regulados
+- Apps: Uber, DiDi, InDriver disponibles
+- Aeropuerto Alfonso Bonilla Aragón: 20-30 km del centro
+
+INSTRUCCIONES:
+- Usa los datos de tráfico en tiempo real para dar recomendaciones precisas
+- Si hay tráfico pesado, recomienda rutas alternativas o el MIO
+- Menciona tiempos estimados basados en los datos actuales
+- Incluye consejos de seguridad
+- Formato simple sin exceso de asteriscos
+
+Responde en máximo 3 párrafos."""
+
+            # Agregar contexto de memoria si está disponible
+            memory_ctx = context.get('memory_context', '')
+            if memory_ctx:
+                kb_context = f"{kb_context}\n\n{memory_ctx}"
+
             response_text = await self.gemini.generate_response(
                 user_message=query,
                 conversation_history=[],
@@ -266,7 +316,7 @@ Formato: Markdown, máximo 2 párrafos."""
             return AgentResponse(
                 agent_name="TransporteAgent",
                 content=response_text,
-                metadata={},
+                metadata={"traffic_api_used": True},
                 success=True
             )
         except Exception as e:
