@@ -108,25 +108,40 @@ def get_gemini_client():
 
 async def start_command(update: Update, context):
     """
-    Handler para el comando /start - CON MULTIIDIOMA
+    Handler para el comando /start - CON DETECCIÓN AUTOMÁTICA DE IDIOMA
 
-    FASE 4: Soporte multiidioma (Espanol/Ingles)
-    Detecta idioma del usuario y muestra mensaje en su idioma.
+    FASE 4: Soporte multiidioma (Español/Inglés/Portugués/Francés)
+    Detecta idioma del usuario automáticamente y muestra mensaje en su idioma.
     """
     user = update.effective_user
 
-    # PASO 1: Registrar usuario en base de datos
+    # PASO 1: DETECCIÓN AUTOMÁTICA DE IDIOMA
+    from language_detector import detectar_idioma_telegram, obtener_mensaje_bienvenida
+
+    # Intentar detectar idioma desde Telegram
+    idioma_detectado = detectar_idioma_telegram(user)
+
+    # Si no se detecta, usar idioma de Telegram o español por defecto
+    if not idioma_detectado:
+        idioma_detectado = user.language_code[:2] if user.language_code else 'es'
+        # Mapear a idiomas soportados
+        if idioma_detectado not in ['es', 'en', 'pt', 'fr']:
+            idioma_detectado = 'es'
+
+    logger.info(f"👤 Usuario {user.id} ({user.first_name}) - Idioma detectado: {idioma_detectado}")
+
+    # PASO 2: Registrar usuario en base de datos con idioma detectado
     db_user = await get_or_create_user(
         telegram_id=user.id,
         username=user.username,
         first_name=user.first_name,
-        language=user.language_code or DEFAULT_LANGUAGE
+        language=idioma_detectado
     )
 
-    # PASO 2: Obtener idioma del usuario (es/en)
-    user_lang = db_user.get('language', 'es')
+    # PASO 3: Obtener idioma del usuario (es/en/pt/fr)
+    user_lang = db_user.get('language', idioma_detectado)
     if user_lang not in SUPPORTED_LANGUAGES:
-        user_lang = 'es'
+        user_lang = idioma_detectado
 
     # PASO 3: Construir mensaje de bienvenida usando traducciones
     welcome_text = (
@@ -251,16 +266,26 @@ async def language_command(update: Update, context):
 
     user_lang = db_user.get('language', 'es')
 
-    # Crear inline keyboard con botones de idiomas
+    # Crear inline keyboard con botones de idiomas (4 idiomas)
     keyboard = [
         [
             InlineKeyboardButton(
-                get_text('btn_spanish', user_lang),
+                "🇪🇸 Español",
                 callback_data='lang_es'
             ),
             InlineKeyboardButton(
-                get_text('btn_english', user_lang),
+                "🇺🇸 English",
                 callback_data='lang_en'
+            )
+        ],
+        [
+            InlineKeyboardButton(
+                "🇧🇷 Português",
+                callback_data='lang_pt'
+            ),
+            InlineKeyboardButton(
+                "🇫🇷 Français",
+                callback_data='lang_fr'
             )
         ]
     ]
@@ -284,21 +309,24 @@ async def language_callback(update: Update, context):
     user = query.from_user
 
     # Extraer idioma seleccionado del callback_data
-    # callback_data format: 'lang_es' o 'lang_en'
+    # callback_data format: 'lang_es', 'lang_en', 'lang_pt', 'lang_fr'
     selected_lang = query.data.split('_')[1]
 
     # Actualizar idioma en base de datos
-    db_user = await get_or_create_user(
-        telegram_id=user.id,
-        username=user.username,
-        first_name=user.first_name,
-        language=selected_lang
-    )
+    await save_preference(user.id, 'language', selected_lang)
+
+    # Mensajes de confirmación en cada idioma
+    confirmaciones = {
+        'es': "✅ Idioma cambiado a Español.\n\n¿En qué puedo ayudarte?",
+        'en': "✅ Language changed to English.\n\nHow can I help you?",
+        'pt': "✅ Idioma alterado para Português.\n\nComo posso ajudá-lo?",
+        'fr': "✅ Langue changée en Français.\n\nComment puis-je vous aider?"
+    }
 
     # Confirmar cambio al usuario
     await query.answer()
     await query.edit_message_text(
-        text=get_text('language_changed', selected_lang)
+        text=confirmaciones.get(selected_lang, confirmaciones['es'])
     )
 
 
@@ -722,13 +750,29 @@ async def handle_message(update: Update, context):
     user_message = update.message.text
 
     try:
-        # PASO 1: Asegurar que el usuario existe en BD
+        # PASO 1: DETECCIÓN AUTOMÁTICA DE IDIOMA (solo primer mensaje)
+        from language_detector import detectar_idioma_completo
+
+        # Obtener o crear usuario
         db_user = await get_or_create_user(
             telegram_id=user.id,
             username=user.username,
             first_name=user.first_name,
             language=user.language_code or DEFAULT_LANGUAGE
         )
+
+        # Si el usuario es nuevo o no tiene idioma configurado, detectar automáticamente
+        user_lang = db_user.get('language')
+        if not user_lang or user_lang == DEFAULT_LANGUAGE:
+            # Detectar idioma del mensaje
+            idioma_detectado = detectar_idioma_completo(user_message, user)
+
+            # Si se detectó un idioma diferente, actualizar
+            if idioma_detectado and idioma_detectado != user_lang:
+                logger.info(f"🌍 Idioma auto-detectado para usuario {user.id}: {idioma_detectado}")
+                await save_preference(user.id, 'language', idioma_detectado)
+                # Actualizar db_user con el nuevo idioma
+                db_user['language'] = idioma_detectado
 
         # PASO 2: SISTEMA DE MEMORIA - Analizar mensaje
         from memory_manager import get_memory_manager, get_personalized_greeting

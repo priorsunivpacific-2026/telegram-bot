@@ -2,11 +2,11 @@
 Sistema de Traducciones Multiidioma - FASE 4
 ============================================
 
-Modulo centralizado para manejar traducciones en Espanol e Ingles.
-Sistema simple y escalable para agregar mas idiomas en el futuro.
+Modulo centralizado para manejar traducciones en Español, Inglés, Portugués y Francés.
+Sistema simple y escalable para agregar más idiomas en el futuro.
 """
 
-SUPPORTED_LANGUAGES = ['es', 'en']
+SUPPORTED_LANGUAGES = ['es', 'en', 'pt', 'fr']
 DEFAULT_LANGUAGE = 'es'
 
 # Diccionario de traducciones
