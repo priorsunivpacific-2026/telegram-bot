@@ -31,7 +31,7 @@ from database import (
     get_conversation_history,
     save_preference
 )
-from knowledge_base import generar_contexto_conocimiento
+from knowledge_base import generar_contexto_conocimiento, LUGARES_TURISTICOS, EVENTOS
 from translations import get_text, SUPPORTED_LANGUAGES
 
 # Modulos de python-telegram-bot
@@ -136,14 +136,23 @@ async def start_command(update: Update, context):
         f"{get_text('capability_transport', user_lang)}\n"
         f"{get_text('capability_culture', user_lang)}\n"
         f"{get_text('capability_directions', user_lang)}\n\n"
-        f"{get_text('welcome_instructions', user_lang)}\n\n"
-        f"{get_text('useful_commands', user_lang)}\n"
-        f"{get_text('cmd_help', user_lang)}\n"
-        f"{get_text('cmd_info', user_lang)}\n"
-        f"{get_text('cmd_language', user_lang)}\n"
+        f"{get_text('welcome_instructions', user_lang)}\n"
     )
 
-    await update.message.reply_text(welcome_text)
+    # PASO 3.5: FASE 5 - Botones rapidos de acceso
+    keyboard = [
+        [
+            InlineKeyboardButton("📍 Lugares", callback_data='quick_lugares'),
+            InlineKeyboardButton("📅 Eventos", callback_data='quick_eventos')
+        ],
+        [
+            InlineKeyboardButton("🚨 Emergencia", callback_data='quick_emergencia'),
+            InlineKeyboardButton("ℹ️ Ayuda", callback_data='quick_help')
+        ]
+    ]
+    reply_markup = InlineKeyboardMarkup(keyboard)
+
+    await update.message.reply_text(welcome_text, reply_markup=reply_markup)
 
     # PASO 4: Guardar en historial
     await save_message(user.id, 'user', '/start')
@@ -288,6 +297,274 @@ async def language_callback(update: Update, context):
     await query.edit_message_text(
         text=get_text('language_changed', selected_lang)
     )
+
+
+async def eventos_command(update: Update, context):
+    """
+    Handler para el comando /eventos - FASE 5
+
+    Muestra eventos culturales actuales en Cali.
+    Lista los eventos de forma concisa con info clave.
+    """
+    user = update.effective_user
+
+    db_user = await get_or_create_user(
+        telegram_id=user.id,
+        username=user.username,
+        first_name=user.first_name,
+        language=user.language_code or DEFAULT_LANGUAGE
+    )
+
+    user_lang = db_user.get('language', 'es')
+
+    if user_lang == 'es':
+        text = "📅 Eventos en Cali:\n\n"
+        for evento_id, evento in list(EVENTOS.items())[:5]:
+            text += f"🎉 {evento['nombre']}\n"
+            text += f"📍 {evento.get('ubicacion', 'Varios lugares')}\n"
+            if 'fecha' in evento:
+                text += f"📆 {evento['fecha']}\n"
+            text += "\n"
+        text += "Preguntame por mas detalles de cualquier evento!"
+    else:
+        text = "📅 Events in Cali:\n\n"
+        for evento_id, evento in list(EVENTOS.items())[:5]:
+            text += f"🎉 {evento['nombre']}\n"
+            text += f"📍 {evento.get('ubicacion', 'Various locations')}\n"
+            if 'fecha' in evento:
+                text += f"📆 {evento['fecha']}\n"
+            text += "\n"
+        text += "Ask me for more details about any event!"
+
+    await update.message.reply_text(text)
+
+
+async def lugares_command(update: Update, context):
+    """
+    Handler para el comando /lugares - FASE 5 UX
+
+    Muestra categorias de lugares turisticos con inline keyboard.
+    """
+    user = update.effective_user
+
+    db_user = await get_or_create_user(
+        telegram_id=user.id,
+        username=user.username,
+        first_name=user.first_name,
+        language=user.language_code or DEFAULT_LANGUAGE
+    )
+
+    user_lang = db_user.get('language', 'es')
+
+    # Crear botones por categoria
+    keyboard = [
+        [
+            InlineKeyboardButton("🏛 Monumentos", callback_data='cat_monumento'),
+            InlineKeyboardButton("🎨 Arte", callback_data='cat_arte')
+        ],
+        [
+            InlineKeyboardButton("🌳 Naturaleza", callback_data='cat_naturaleza'),
+            InlineKeyboardButton("🏛 Museos", callback_data='cat_museo')
+        ],
+        [
+            InlineKeyboardButton("📍 Ver Todos", callback_data='cat_todos')
+        ]
+    ]
+    reply_markup = InlineKeyboardMarkup(keyboard)
+
+    if user_lang == 'es':
+        text = "Selecciona una categoria de lugares turisticos:"
+    else:
+        text = "Select a category of tourist places:"
+
+    await update.message.reply_text(text, reply_markup=reply_markup)
+
+
+async def lugares_callback(update: Update, context):
+    """
+    Handler para callbacks de categorias de lugares.
+    """
+    query = update.callback_query
+    categoria = query.data.split('_')[1]
+
+    await query.answer()
+
+    if categoria == 'todos':
+        text = "📍 Lugares Turisticos en Cali:\n\n"
+        for lugar_id, lugar in list(LUGARES_TURISTICOS.items())[:5]:
+            text += f"• {lugar['nombre']}\n"
+        text += "\nPreguntame por cualquier lugar!"
+    else:
+        text = f"📍 Lugares - {categoria.title()}:\n\n"
+        lugares_filtrados = [
+            l for l in LUGARES_TURISTICOS.values()
+            if l.get('categoria') == categoria
+        ]
+        for lugar in lugares_filtrados[:5]:
+            text += f"• {lugar['nombre']}\n"
+            if 'google_maps' in lugar:
+                text += f"  🗺 {lugar['google_maps']}\n"
+        if not lugares_filtrados:
+            text += "No hay lugares en esta categoria por ahora."
+        else:
+            text += "\nPreguntame por mas detalles!"
+
+    await query.edit_message_text(text)
+
+
+async def emergencia_command(update: Update, context):
+    """
+    Handler para el comando /emergencia - FASE 5
+
+    Info de seguridad y numeros de emergencia en Cali.
+    """
+    user = update.effective_user
+
+    db_user = await get_or_create_user(
+        telegram_id=user.id,
+        username=user.username,
+        first_name=user.first_name,
+        language=user.language_code or DEFAULT_LANGUAGE
+    )
+
+    user_lang = db_user.get('language', 'es')
+
+    if user_lang == 'es':
+        text = """🚨 NUMEROS DE EMERGENCIA - CALI
+
+📞 Linea unica de emergencias: 123
+👮 Policia Nacional: 112
+🚑 Cruz Roja: 132
+🚒 Bomberos: 119
+🏥 Urgencias: 125
+
+⚠️ TIPS DE SEGURIDAD:
+• Evita mostrar objetos de valor
+• Usa taxis oficiales o apps (Uber, Beat)
+• Zonas seguras: El Peñon, Granada, San Antonio (de dia)
+• Evita caminar solo de noche
+
+📍 Necesitas ayuda? Contactame!"""
+    else:
+        text = """🚨 EMERGENCY NUMBERS - CALI
+
+📞 Emergency hotline: 123
+👮 National Police: 112
+🚑 Red Cross: 132
+🚒 Fire Department: 119
+🏥 Emergencies: 125
+
+⚠️ SAFETY TIPS:
+• Avoid showing valuables
+• Use official taxis or apps (Uber, Beat)
+• Safe areas: El Peñon, Granada, San Antonio (daytime)
+• Avoid walking alone at night
+
+📍 Need help? Contact me!"""
+
+    await update.message.reply_text(text)
+
+
+async def quick_buttons_callback(update: Update, context):
+    """
+    Handler para botones rapidos del /start - FASE 5 UX
+    """
+    query = update.callback_query
+    action = query.data.split('_')[1]
+
+    await query.answer()
+
+    user = query.from_user
+    db_user = await get_or_create_user(
+        telegram_id=user.id,
+        username=user.username,
+        first_name=user.first_name,
+        language=user.language_code or DEFAULT_LANGUAGE
+    )
+    user_lang = db_user.get('language', 'es')
+
+    if action == 'lugares':
+        # Mostrar menu de lugares
+        keyboard = [
+            [
+                InlineKeyboardButton("🏛 Monumentos", callback_data='cat_monumento'),
+                InlineKeyboardButton("🎨 Arte", callback_data='cat_arte')
+            ],
+            [
+                InlineKeyboardButton("🌳 Naturaleza", callback_data='cat_naturaleza'),
+                InlineKeyboardButton("🏛 Museos", callback_data='cat_museo')
+            ],
+            [
+                InlineKeyboardButton("📍 Ver Todos", callback_data='cat_todos')
+            ]
+        ]
+        reply_markup = InlineKeyboardMarkup(keyboard)
+        text = "Selecciona una categoria:" if user_lang == 'es' else "Select a category:"
+        await query.edit_message_text(text, reply_markup=reply_markup)
+
+    elif action == 'eventos':
+        # Mostrar eventos
+        if user_lang == 'es':
+            text = "📅 Eventos en Cali:\n\n"
+            for evento_id, evento in list(EVENTOS.items())[:5]:
+                text += f"🎉 {evento['nombre']}\n"
+                if 'fecha' in evento:
+                    text += f"📆 {evento['fecha']}\n"
+                text += "\n"
+        else:
+            text = "📅 Events in Cali:\n\n"
+            for evento_id, evento in list(EVENTOS.items())[:5]:
+                text += f"🎉 {evento['nombre']}\n"
+                if 'fecha' in evento:
+                    text += f"📆 {evento['fecha']}\n"
+                text += "\n"
+        await query.edit_message_text(text)
+
+    elif action == 'emergencia':
+        # Mostrar info de emergencia
+        if user_lang == 'es':
+            text = """🚨 EMERGENCIAS - CALI
+
+📞 Linea de emergencias: 123
+👮 Policia: 112
+🚑 Cruz Roja: 132
+🚒 Bomberos: 119
+
+Mantente seguro!"""
+        else:
+            text = """🚨 EMERGENCY - CALI
+
+📞 Emergency line: 123
+👮 Police: 112
+🚑 Red Cross: 132
+🚒 Fire Dept: 119
+
+Stay safe!"""
+        await query.edit_message_text(text)
+
+    elif action == 'help':
+        # Mostrar ayuda resumida
+        if user_lang == 'es':
+            text = """ℹ️ COMANDOS DISPONIBLES:
+
+/lugares - Lugares turisticos
+/eventos - Eventos culturales
+/emergencia - Numeros de emergencia
+/language - Cambiar idioma
+/help - Ayuda completa
+
+O simplemente preguntame lo que necesites!"""
+        else:
+            text = """ℹ️ AVAILABLE COMMANDS:
+
+/lugares - Tourist places
+/eventos - Cultural events
+/emergencia - Emergency numbers
+/language - Change language
+/help - Complete help
+
+Or just ask me what you need!"""
+        await query.edit_message_text(text)
 
 
 async def echo_command(update: Update, context):
@@ -605,12 +882,17 @@ def webhook(request):
         application.add_handler(CommandHandler("help", help_command))
         application.add_handler(CommandHandler("info", info_command))
         application.add_handler(CommandHandler("language", language_command))
+        application.add_handler(CommandHandler("eventos", eventos_command))
+        application.add_handler(CommandHandler("lugares", lugares_command))
+        application.add_handler(CommandHandler("emergencia", emergencia_command))
         application.add_handler(CommandHandler("echo", echo_command))
         application.add_handler(CommandHandler("button", button_command))
 
         # Handler de CALLBACKS (clicks en botones)
-        # IMPORTANTE: Los callbacks de language deben ir primero para matchear 'lang_*'
+        # IMPORTANTE: Los callbacks especificos deben ir primero con sus patterns
         application.add_handler(CallbackQueryHandler(language_callback, pattern='^lang_'))
+        application.add_handler(CallbackQueryHandler(lugares_callback, pattern='^cat_'))
+        application.add_handler(CallbackQueryHandler(quick_buttons_callback, pattern='^quick_'))
         application.add_handler(CallbackQueryHandler(button_callback))
 
         # Handler de MENSAJES DE TEXTO normales
