@@ -130,20 +130,38 @@ class CoordinatorAgent:
 # ============================================================================
 
 class LugaresAgent:
-    """Agente especializado en lugares turísticos"""
+    """Agente especializado en lugares turísticos con tours y valoraciones"""
 
     def __init__(self):
         # USAR GeminiClient existente que YA FUNCIONA
         from gemini_client import get_gemini_client
         self.gemini = get_gemini_client()
-        logger.info("LugaresAgent inicializado con GeminiClient existente")
+        logger.info("LugaresAgent inicializado con GeminiClient + Tours + Valoraciones")
 
     async def execute(self, query: str, context: Dict[str, Any]) -> AgentResponse:
-        """Procesa consulta sobre lugares turísticos"""
+        """Procesa consulta sobre lugares turísticos con tours y valoraciones"""
 
         try:
             # Usar el cliente de Gemini que YA FUNCIONA
             kb_context = await generar_contexto_conocimiento(query)
+
+            # NUEVO: Agregar tours y valoraciones de las nuevas bases de conocimiento
+            try:
+                from kb_tours_loader import generar_contexto_completo
+
+                # Generar contexto de tours y valoraciones
+                tours_val_context = generar_contexto_completo(
+                    query=query,
+                    incluir_tours=True,
+                    incluir_valoraciones=True
+                )
+
+                if tours_val_context:
+                    kb_context = f"{kb_context}\n\n{tours_val_context}"
+                    logger.info("Agregado contexto de tours y valoraciones")
+
+            except Exception as e:
+                logger.warning(f"Error agregando tours/valoraciones: {e}")
 
             # Agregar contexto de memoria si está disponible
             memory_ctx = context.get('memory_context', '')
@@ -160,7 +178,7 @@ class LugaresAgent:
             return AgentResponse(
                 agent_name="LugaresAgent",
                 content=response_text,
-                metadata={"kb_used": True},
+                metadata={"kb_used": True, "tours_valoraciones": True},
                 success=True
             )
         except Exception as e:
