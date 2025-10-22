@@ -1,5 +1,6 @@
 #!/bin/bash
 # Safe Deploy Script - Bot Turistico de Cali
+# Template: Copia este archivo a deploy.sh y agrega tus claves
 
 set -e
 
@@ -8,7 +9,11 @@ bash pre_deploy.sh || { echo "Pre-deploy failed!"; exit 1; }
 
 echo "Deploying to GCP..."
 
+# Lee el token de Telegram desde .env.yaml
 TELEGRAM_TOKEN=$(grep "TELEGRAM_TOKEN:" .env.yaml | cut -d'"' -f2)
+
+# Lee la API key de Gemini desde .env.yaml
+GEMINI_API_KEY=$(grep "GEMINI_API_KEY:" .env.yaml | cut -d'"' -f2)
 
 gcloud functions deploy telegram-bot-webhook \
     --gen2 \
@@ -21,7 +26,7 @@ gcloud functions deploy telegram-bot-webhook \
     --timeout=60s \
     --set-env-vars \
 TELEGRAM_TOKEN="$TELEGRAM_TOKEN",\
-GEMINI_API_KEY="AIzaSyAVkKzumoJKwsxzcyj9jwjbgvfR9bmetBI",\
+GEMINI_API_KEY="$GEMINI_API_KEY",\
 BOT_NAME="CaliTurismoAgente",\
 DEFAULT_LANGUAGE="es",\
 GEMINI_MODEL="gemini-pro-latest",\

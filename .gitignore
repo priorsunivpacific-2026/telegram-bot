@@ -1,6 +1,42 @@
+# Environment variables y configuración sensible
 .env.yaml
+.env
+.env.local
+deploy.sh
+
+# Base de datos
+*.db
+bot_cali.db
+
+# Python
 __pycache__/
 *.pyc
-.DS_Store
+*.pyo
+*.pyd
+.Python
+*.so
+
+# Virtual environments
 venv/
 .venv/
+env/
+ENV/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+
+# Secrets y claves
+*_secret.json
+credentials.json
+*.pem
+*.key
