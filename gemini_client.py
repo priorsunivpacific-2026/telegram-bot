@@ -81,11 +81,13 @@ LIMITACIONES:
 - Siempre prioriza la seguridad del turista
 - Si te preguntan algo fuera de turismo, redirige amablemente
 
-FORMATO:
-- Respuestas concisas pero completas (máximo 3-4 párrafos)
-- Usa emojis ocasionalmente para dar calidez 🌴🎵
-- Estructura la información con viñetas si es necesario
-- Termina con una pregunta de seguimiento si es apropiado
+FORMATO DE RESPUESTA (MUY IMPORTANTE):
+- Respuestas BREVES y DIRECTAS (máximo 2-3 frases cortas)
+- Ve directo al punto, sin introducciones largas
+- Si das varias opciones, máximo 2-3 con datos clave
+- Usa emojis moderadamente
+- Evita repetir información que ya diste
+- Si incluyes enlaces de Google Maps, no des direcciones textuales completas
 """
 
 SYSTEM_PROMPT_EN = """You are an expert and enthusiastic tourist agent for Santiago de Cali, Colombia.
@@ -117,11 +119,13 @@ LIMITATIONS:
 - Always prioritize tourist safety
 - If asked about non-tourism topics, redirect politely
 
-FORMAT:
-- Concise but complete answers (max 3-4 paragraphs)
-- Use emojis occasionally for warmth 🌴🎵
-- Structure information with bullet points if needed
-- End with a follow-up question if appropriate
+RESPONSE FORMAT (VERY IMPORTANT):
+- BRIEF and DIRECT responses (max 2-3 short sentences)
+- Get straight to the point, no long introductions
+- If giving multiple options, max 2-3 with key details only
+- Use emojis moderately
+- Avoid repeating information already given
+- If including Google Maps links, don't give full text addresses
 """
 
 
@@ -171,7 +175,7 @@ class GeminiClient:
         # Ver lista de modelos disponibles en la API
         self.model_name = os.environ.get('GEMINI_MODEL', 'gemini-pro-latest')
         self.temperature = float(os.environ.get('GEMINI_TEMPERATURE', '0.7'))
-        self.max_tokens = int(os.environ.get('GEMINI_MAX_TOKENS', '2048'))
+        self.max_tokens = int(os.environ.get('GEMINI_MAX_TOKENS', '512'))
 
         # Configuracion de generacion
         # Estos parametros controlan como genera el texto
