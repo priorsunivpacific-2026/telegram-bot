@@ -21,6 +21,15 @@ import asyncio
 
 logger = logging.getLogger(__name__)
 
+# Importar RAG loader para información adicional de guías turísticas
+try:
+    from rag_loader import get_context_for_query, get_stats
+    RAG_AVAILABLE = True
+    logger.info(f"RAG loader disponible: {get_stats()}")
+except ImportError as e:
+    RAG_AVAILABLE = False
+    logger.warning(f"RAG loader no disponible: {e}")
+
 # ============================================================================
 # LUGARES TURISTICOS DE CALI
 # ============================================================================
@@ -159,12 +168,62 @@ LUGARES_TURISTICOS = {
 # ============================================================================
 
 EVENTOS = [
+    # ===== EVENTOS ACTUALIZADOS DE VISITCALI.TRAVEL (Oct 2025) =====
+    {
+        "nombre": "Festival Internacional de Salsa",
+        "fecha": "24 al 27 de octubre 2025",
+        "descripcion": "El festival de salsa más importante de Cali. Competencias internacionales, shows de orquestas, clases magistrales y presentaciones de bailarines de todo el mundo.",
+        "actividades": ["Competencias de baile", "Conciertos de orquestas", "Clases de salsa", "Shows internacionales"],
+        "keywords": ["salsa", "festival", "baile", "octubre", "internacional"],
+        "url": "https://www.visitcali.travel/festival-internacional-de-salsa"
+    },
+    {
+        "nombre": "Festival Internacional de Ballet",
+        "fecha": "27 al 31 de octubre 2025",
+        "descripcion": "Festival de ballet con presentaciones de compañías nacionales e internacionales. Espectáculos de alta calidad en los principales teatros de Cali.",
+        "actividades": ["Presentaciones de ballet", "Compañías internacionales", "Galas especiales", "Talleres"],
+        "keywords": ["ballet", "danza", "octubre", "festival", "teatro"],
+        "url": "https://www.visitcali.travel/festival-internacional-de-ballet"
+    },
+    {
+        "nombre": "Festival Internacional de Cine de Cali",
+        "fecha": "12 al 17 de noviembre 2025",
+        "descripcion": "Uno de los festivales de cine más antiguos de América Latina. Proyecciones de cine latinoamericano, europeo y mundial. Premiaciones y encuentros con cineastas.",
+        "actividades": ["Proyecciones", "Premiaciones", "Encuentros con directores", "Conferencias de cine"],
+        "keywords": ["cine", "festival", "noviembre", "peliculas", "cultura"],
+        "url": "https://www.visitcali.travel/festival-internacional-de-cine"
+    },
     {
         "nombre": "Feria de Cali",
-        "fecha": "25-30 de Diciembre (anual)",
-        "descripcion": "La feria más importante de Cali. Incluye desfiles de cabalgata, orquestas de salsa, shows culturales y el famoso Salsódromo.",
+        "fecha": "25 al 30 de diciembre 2025",
+        "descripcion": "La feria más importante de Cali. Incluye desfiles de cabalgata, orquestas de salsa, shows culturales y el famoso Salsódromo. ¡La fiesta más grande del año!",
         "actividades": ["Conciertos de salsa", "Cabalgata", "Salsódromo", "Corridas de toros", "Ferias gastronómicas"],
-        "keywords": ["feria", "cali", "diciembre", "salsa", "cabalgata", "salsodromo"]
+        "keywords": ["feria", "cali", "diciembre", "salsa", "cabalgata", "salsodromo"],
+        "url": "https://www.visitcali.travel/feria-de-cali"
+    },
+    {
+        "nombre": "Festival de Macetas",
+        "fecha": "Septiembre (anual)",
+        "descripcion": "Festival tradicional de Cali donde se exhiben hermosas macetas y plantas ornamentales. Incluye concursos, venta de plantas y actividades culturales.",
+        "actividades": ["Exhibición de macetas", "Concursos", "Venta de plantas", "Cultura caleña"],
+        "keywords": ["macetas", "plantas", "septiembre", "tradicion", "cultura"],
+        "url": "https://www.visitcali.travel/festival-de-macetas"
+    },
+    {
+        "nombre": "Festival Internacional de Poesía",
+        "fecha": "Septiembre-Octubre (anual)",
+        "descripcion": "Festival que reúne a poetas de Colombia y el mundo. Lecturas, recitales, talleres y homenajes a grandes poetas.",
+        "actividades": ["Recitales de poesía", "Talleres literarios", "Homenajes", "Encuentros con poetas"],
+        "keywords": ["poesia", "literatura", "cultura", "festival", "internacional"],
+        "url": "https://www.visitcali.travel/festival-internacional-de-poesia"
+    },
+    {
+        "nombre": "Festival Internacional de Teatro",
+        "fecha": "Octubre (anual)",
+        "descripcion": "Festival de teatro con compañías nacionales e internacionales. Obras de diversos géneros en teatros y espacios públicos de Cali.",
+        "actividades": ["Obras de teatro", "Compañías internacionales", "Teatro callejero", "Talleres"],
+        "keywords": ["teatro", "obra", "actuacion", "cultura", "internacional"],
+        "url": "https://www.visitcali.travel/festival-internacional-de-teatro"
     },
     {
         "nombre": "Festival Petronio Álvarez",
@@ -493,5 +552,15 @@ async def generar_contexto_conocimiento(pregunta_usuario: str) -> str:
         for consejo in CONSEJOS_TURISTAS['salsa']['consejos']:
             contexto_partes.append(f"💃 {consejo}\n")
         contexto_partes.append("\n")
+
+    # NUEVO: Agregar información de RAG (guías turísticas JSONL)
+    if RAG_AVAILABLE:
+        try:
+            rag_context = get_context_for_query(pregunta_usuario, max_chunks=2)
+            if rag_context:
+                contexto_partes.append(rag_context)
+                logger.info(f"Agregado contexto RAG ({len(rag_context)} chars)")
+        except Exception as e:
+            logger.warning(f"Error obteniendo contexto RAG: {e}")
 
     return "".join(contexto_partes) if contexto_partes else ""

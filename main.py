@@ -33,7 +33,9 @@ from database import (
 )
 from knowledge_base import generar_contexto_conocimiento, LUGARES_TURISTICOS, EVENTOS
 from translations import get_text, SUPPORTED_LANGUAGES
-from mcp_orchestrator import get_orchestrator, UserContext
+# MCP REMOVIDO - Reemplazado por sistema multi-agente
+# from mcp_orchestrator import get_orchestrator, UserContext
+from multi_agent_system import get_multi_agent_system
 
 # Modulos de python-telegram-bot
 # Este es el SDK oficial de Telegram para Python
@@ -705,21 +707,16 @@ async def button_callback(update: Update, context):
 
 async def handle_message(update: Update, context):
     """
-    Handler para mensajes de texto - CON MCP ORCHESTRATOR
+    Handler para mensajes de texto - SISTEMA MULTI-AGENTE + MEMORIA
 
-    FASE 6: MCP (Model Context Protocol) coordina inteligentemente:
-    - Detection de intent
-    - Seleccion de herramientas
-    - Enriquecimiento de contexto
-    - Orquestacion de respuesta
-
-    FLUJO MCP:
+    FLUJO MULTI-AGENTE:
     1. Obtener usuario y contexto
-    2. MCP detecta intent automaticamente
-    3. MCP selecciona tools apropiadas
-    4. MCP enriquece contexto para Gemini
-    5. Gemini genera respuesta optimizada
-    6. Guardar y responder
+    2. Analizar mensaje con Memory Manager
+    3. Sistema multi-agente procesa query
+       - Coordinador detecta intent
+       - Ejecuta agentes apropiados (parallel/sequential)
+       - Sintetizador combina resultados
+    4. Responder al usuario con personalización
     """
     user = update.effective_user
     user_message = update.message.text
@@ -733,73 +730,82 @@ async def handle_message(update: Update, context):
             language=user.language_code or DEFAULT_LANGUAGE
         )
 
-        # PASO 2: Obtener historial de conversacion
+        # PASO 2: SISTEMA DE MEMORIA - Analizar mensaje
+        from memory_manager import get_memory_manager, get_personalized_greeting
+
+        memory_manager = get_memory_manager()
+        message_analysis = await memory_manager.analyze_message(user.id, user_message)
+
+        # Obtener contexto conversacional
+        memory_context = await memory_manager.get_conversation_context(user.id, max_messages=5)
+
+        # PASO 3: Obtener historial de conversacion (solo ultimos 3)
         conversation_history = await get_conversation_history(
             user_id=user.id,
-            limit=10
+            limit=3
         )
 
         logger.info(f"Usuario {user.id} envio: {user_message}")
+        logger.info(f"Análisis memoria: {message_analysis}")
 
         # Mostrar indicador de "escribiendo..."
         await update.message.chat.send_action("typing")
 
-        # PASO 3: FASE 6 - Crear UserContext para MCP
-        user_context = UserContext(
-            user_id=user.id,
-            language=db_user.get('language', 'es'),
-            conversation_history=conversation_history
-        )
+        # PASO 4: SISTEMA MULTI-AGENTE
+        multi_agent = get_multi_agent_system()
 
-        # PASO 4: Generar knowledge context (base)
-        knowledge_context = await generar_contexto_conocimiento(user_message)
-
-        # PASO 5: FASE 6 - MCP ORCHESTRATION
-        # El MCP detecta intent, selecciona tools, y enriquece contexto
-        orchestrator = get_orchestrator()
-
-        # Obtener cliente de Gemini
-        gemini = get_gemini_client()
-
-        # Crear wrapper function para Gemini
-        async def gemini_wrapper(user_message, conversation_history, language, knowledge_context):
-            return await gemini.generate_response(
-                user_message=user_message,
-                conversation_history=conversation_history,
-                language=language,
-                knowledge_context=knowledge_context
-            )
-
-        # Orquestar toda la interaccion
-        orchestration_result = await orchestrator.orchestrate(
+        result = await multi_agent.process_query(
             user_message=user_message,
-            user_context=user_context,
-            knowledge_context=knowledge_context,
-            gemini_generate_func=gemini_wrapper
+            language=db_user.get('language', 'es'),
+            user_context={
+                'conversation_history': conversation_history,
+                'user_id': user.id,
+                'memory_context': memory_context,  # Nuevo: contexto de memoria
+                'is_follow_up': message_analysis.get('is_follow_up', False),
+                'detected_interests': message_analysis.get('detected_interests', [])
+            }
         )
 
-        gemini_response = orchestration_result.response_text
+        gemini_response = result.final_response
 
-        # Log de MCP
-        logger.info(f"MCP: intent={orchestration_result.intent_detected.value}, "
-                   f"tools={len(orchestration_result.tools_used)}, "
-                   f"confidence={orchestration_result.confidence:.2f}")
-        logger.info(f"Gemini respondio: {gemini_response[:100]}...")
+        logger.info(f"Multi-Agent respondio: workflow={result.workflow_type}, "
+                   f"agents={result.agents_used}, time={result.total_time_ms}ms")
+        logger.info(f"Respuesta: {gemini_response[:100]}...")
 
-        # PASO 4: Guardar mensaje del usuario y respuesta en BD
+        # PASO 5: Agregar recomendaciones personalizadas (ocasionalmente)
+        # Si la conversación es larga, agregar sugerencias
+        user_profile = memory_manager.get_user_profile(user.id)
+        if user_profile.get('total_topics', 0) > 5 and user_profile.get('total_topics', 0) % 5 == 0:
+            # Cada 5 mensajes, agregar recomendación
+            recommendations = await memory_manager.generate_personalized_recommendations(user.id)
+            if recommendations:
+                gemini_response += "\n\n" + "\n".join(recommendations)
+                logger.info(f"Agregadas {len(recommendations)} recomendaciones personalizadas")
+
+        # PASO 6: Guardar mensaje del usuario y respuesta en BD
         await save_message(user.id, 'user', user_message)
         await save_message(user.id, 'assistant', gemini_response)
 
-        # PASO 5: Enviar respuesta al usuario
+        # PASO 5: Enviar respuesta al usuario con formato Markdown
         # Dividir mensajes largos (Telegram tiene limite de 4096 caracteres)
         if len(gemini_response) > 4000:
             # Dividir en chunks
             chunks = [gemini_response[i:i+4000]
                      for i in range(0, len(gemini_response), 4000)]
             for chunk in chunks:
-                await update.message.reply_text(chunk)
+                try:
+                    await update.message.reply_text(chunk, parse_mode='Markdown')
+                except Exception as markdown_error:
+                    # Si falla el Markdown, enviar sin formato
+                    logger.warning(f"Markdown parse error, enviando sin formato: {markdown_error}")
+                    await update.message.reply_text(chunk)
         else:
-            await update.message.reply_text(gemini_response)
+            try:
+                await update.message.reply_text(gemini_response, parse_mode='Markdown')
+            except Exception as markdown_error:
+                # Si falla el Markdown, enviar sin formato
+                logger.warning(f"Markdown parse error, enviando sin formato: {markdown_error}")
+                await update.message.reply_text(gemini_response)
 
     except Exception as e:
         # Manejo de errores especifico para Gemini

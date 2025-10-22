@@ -36,3 +36,7 @@ lxml==5.0.0
 # - Permite cargar .env files con API keys
 # - No necesario en Cloud Functions (usa .env.yaml)
 # python-dotenv==1.0.0  # Comentado: no necesario en produccion
+
+# NOTA: NO usamos google-adk directamente porque v0.2.0 tiene dependencias pesadas
+# En su lugar, implementamos multi-agente simplificado con google-generativeai
+# que ya tenemos instalado arriba. Esto reduce el tamaño del deploy y costos.

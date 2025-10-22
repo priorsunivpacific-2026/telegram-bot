@@ -54,10 +54,9 @@ async def scrape_eventos_visitcali() -> List[Dict]:
 
     # URLs específicas de VisitCali a intentar
     urls_to_try = [
-        "https://www.visitcali.co/agenda",  # Agenda semanal
-        "https://www.visitcali.co/eventos",  # Página de eventos
-        "https://www.visitcali.co/category/eventos",  # Categoría eventos
-        "https://www.visitcali.co/",  # Homepage como fallback
+        "https://www.visitcali.travel/",  # Homepage principal
+        "https://www.visitcali.travel/agenda",  # Agenda semanal
+        "https://www.visitcali.travel/eventos",  # Página de eventos
     ]
 
     # Configuración de httpx

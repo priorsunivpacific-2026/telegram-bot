@@ -26,6 +26,7 @@ BOT_NAME="CaliTurismoAgente",\
 DEFAULT_LANGUAGE="es",\
 GEMINI_MODEL="gemini-pro-latest",\
 GEMINI_TEMPERATURE="0.7",\
-GEMINI_MAX_TOKENS="512"
+GEMINI_MAX_TOKENS="2048",\
+USE_MULTI_AGENT="true"
 
 echo "✅ Deploy completed!"

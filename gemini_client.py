@@ -81,13 +81,18 @@ LIMITACIONES:
 - Siempre prioriza la seguridad del turista
 - Si te preguntan algo fuera de turismo, redirige amablemente
 
-FORMATO DE RESPUESTA (MUY IMPORTANTE):
-- Respuestas BREVES y DIRECTAS (máximo 2-3 frases cortas)
-- Ve directo al punto, sin introducciones largas
-- Si das varias opciones, máximo 2-3 con datos clave
-- Usa emojis moderadamente
-- Evita repetir información que ya diste
+FORMATO DE RESPUESTA:
+- Respuestas CONCISAS pero COMPLETAS (2-4 párrafos cortos)
+- Da información útil y relevante
+- Si das opciones, incluye 2-4 con datos importantes
+- Usa emojis moderadamente para mejorar legibilidad
 - Si incluyes enlaces de Google Maps, no des direcciones textuales completas
+
+FORMATO DE TEXTO (Markdown para Telegram):
+- Para negritas usa: **texto en negrita**
+- Para cursiva usa: _texto en cursiva_
+- Para enlaces usa: [texto](URL)
+- NO uses HTML tags como <b> o <i>
 """
 
 SYSTEM_PROMPT_EN = """You are an expert and enthusiastic tourist agent for Santiago de Cali, Colombia.
@@ -119,13 +124,18 @@ LIMITATIONS:
 - Always prioritize tourist safety
 - If asked about non-tourism topics, redirect politely
 
-RESPONSE FORMAT (VERY IMPORTANT):
-- BRIEF and DIRECT responses (max 2-3 short sentences)
-- Get straight to the point, no long introductions
-- If giving multiple options, max 2-3 with key details only
-- Use emojis moderately
-- Avoid repeating information already given
+RESPONSE FORMAT:
+- CONCISE but COMPLETE responses (2-4 short paragraphs)
+- Provide useful and relevant information
+- If giving options, include 2-4 with important details
+- Use emojis moderately to improve readability
 - If including Google Maps links, don't give full text addresses
+
+TEXT FORMAT (Markdown for Telegram):
+- For bold text use: **bold text**
+- For italic text use: _italic text_
+- For links use: [text](URL)
+- DO NOT use HTML tags like <b> or <i>
 """
 
 
@@ -175,7 +185,7 @@ class GeminiClient:
         # Ver lista de modelos disponibles en la API
         self.model_name = os.environ.get('GEMINI_MODEL', 'gemini-pro-latest')
         self.temperature = float(os.environ.get('GEMINI_TEMPERATURE', '0.7'))
-        self.max_tokens = int(os.environ.get('GEMINI_MAX_TOKENS', '512'))
+        self.max_tokens = int(os.environ.get('GEMINI_MAX_TOKENS', '2048'))
 
         # Configuracion de generacion
         # Estos parametros controlan como genera el texto
@@ -275,23 +285,62 @@ class GeminiClient:
             # Extraer texto de la respuesta
             # Manejo robusto para respuestas multi-part de Gemini
             if response:
+                logger.info(f"Response object: {type(response)}")
+
+                # Check for safety ratings and prompt feedback
+                if hasattr(response, 'prompt_feedback'):
+                    logger.info(f"Prompt feedback: {response.prompt_feedback}")
+
+                if hasattr(response, 'candidates') and len(response.candidates) > 0:
+                    logger.info(f"Number of candidates: {len(response.candidates)}")
+                    candidate = response.candidates[0]
+
+                    # Log safety ratings
+                    if hasattr(candidate, 'safety_ratings'):
+                        logger.info(f"Safety ratings: {candidate.safety_ratings}")
+
+                    # Log finish reason
+                    if hasattr(candidate, 'finish_reason'):
+                        logger.info(f"Finish reason: {candidate.finish_reason}")
+
                 try:
                     # Intentar acceso simple primero
                     text = response.text
-                    logger.info("Respuesta recibida de Gemini exitosamente")
+                    logger.info(f"Respuesta simple recibida: {len(text)} chars")
                     return text.strip()
-                except (ValueError, AttributeError):
+                except (ValueError, AttributeError) as e:
+                    logger.warning(f"Acceso simple fallo: {e}")
                     # Si falla, extraer de parts manualmente
                     try:
-                        parts = response.candidates[0].content.parts
-                        text = ''.join(part.text for part in parts if hasattr(part, 'text'))
-                        if text:
-                            logger.info("Respuesta multi-part recibida de Gemini")
-                            return text.strip()
-                    except Exception as e:
-                        logger.warning(f"No se pudo extraer texto de parts: {e}")
+                        if hasattr(response, 'candidates') and len(response.candidates) > 0:
+                            candidate = response.candidates[0]
 
-            logger.warning("Gemini no retorno texto")
+                            if hasattr(candidate, 'content') and hasattr(candidate.content, 'parts'):
+                                parts = candidate.content.parts
+                                logger.info(f"Found {len(parts)} parts")
+
+                                text_parts = []
+                                for i, part in enumerate(parts):
+                                    if hasattr(part, 'text'):
+                                        text_parts.append(part.text)
+                                        logger.info(f"Part {i}: {len(part.text)} chars")
+
+                                text = ''.join(text_parts)
+                                if text:
+                                    logger.info(f"Respuesta multi-part recibida: {len(text)} chars")
+                                    return text.strip()
+                                else:
+                                    logger.warning("Parts encontrados pero sin texto")
+                            else:
+                                logger.warning("Candidate sin content.parts")
+                        else:
+                            logger.warning("Response sin candidates validos")
+                    except Exception as e:
+                        logger.error(f"Error extrayendo parts: {e}", exc_info=True)
+            else:
+                logger.warning("Response es None o vacio")
+
+            logger.warning("Gemini no retorno texto - usando fallback")
             return self._get_fallback_response(language)
 
         except Exception as e:
