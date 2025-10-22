@@ -108,6 +108,10 @@ class CoordinatorAgent:
             primary = 'transporte'
         elif any(kw in message_lower for kw in ['comer', 'restaurante', 'comida', 'gastronomia']):
             primary = 'gastronomia'
+        elif any(kw in message_lower for kw in ['noticia', 'news', 'actualidad', 'que pasa', 'ultimas noticias']):
+            primary = 'noticias'
+        elif any(kw in message_lower for kw in ['comprar', 'shopping', 'tienda', 'centro comercial', 'mall', 'souvenir']):
+            primary = 'shopping'
         elif any(kw in message_lower for kw in ['emergencia', 'ayuda', 'policia', 'hospital']):
             primary = 'emergencia'
         else:
@@ -328,6 +332,135 @@ Responde en máximo 3 párrafos."""
                 success=False
             )
 
+class NoticiasAgent:
+    """Agente especializado en noticias locales de Cali y Colombia"""
+
+    def __init__(self):
+        from gemini_client import get_gemini_client
+        self.gemini = get_gemini_client()
+        logger.info("NoticiasAgent inicializado con GeminiClient + News API")
+
+    async def execute(self, query: str, context: Dict[str, Any]) -> AgentResponse:
+        """Procesa consulta sobre noticias usando News API"""
+
+        try:
+            from news_api import generar_contexto_noticias
+
+            # Determinar tipo de noticias según la consulta
+            query_lower = query.lower()
+            if any(word in query_lower for word in ['turismo', 'tourist', 'visitar']):
+                topic = 'turismo'
+            elif any(word in query_lower for word in ['evento', 'festival', 'concierto']):
+                topic = 'eventos'
+            else:
+                topic = 'cali'
+
+            # Obtener noticias
+            noticias_context = await generar_contexto_noticias(topic=topic, max_articles=3)
+
+            kb_context = f"""Eres experto en noticias de Cali, Colombia.
+
+{noticias_context}
+
+INSTRUCCIONES:
+- Presenta las noticias de forma conversacional y amigable
+- Menciona las fechas de publicación
+- Si es relevante para turistas, destácalo
+- Formato simple sin exceso de asteriscos
+- Máximo 3 noticias más relevantes
+
+Responde en máximo 3 párrafos."""
+
+            # Agregar contexto de memoria si está disponible
+            memory_ctx = context.get('memory_context', '')
+            if memory_ctx:
+                kb_context = f"{kb_context}\n\n{memory_ctx}"
+
+            response_text = await self.gemini.generate_response(
+                user_message=query,
+                conversation_history=[],
+                language='es',
+                knowledge_context=kb_context
+            )
+
+            return AgentResponse(
+                agent_name="NoticiasAgent",
+                content=response_text,
+                metadata={"news_api_used": True, "topic": topic},
+                success=True
+            )
+        except Exception as e:
+            logger.error(f"Error en NoticiasAgent: {e}")
+            return AgentResponse(
+                agent_name="NoticiasAgent",
+                content="",
+                metadata={"error": str(e)},
+                success=False
+            )
+
+class ShoppingAgent:
+    """Agente especializado en compras y centros comerciales de Cali"""
+
+    def __init__(self):
+        from gemini_client import get_gemini_client
+        self.gemini = get_gemini_client()
+        logger.info("ShoppingAgent inicializado con GeminiClient + Shopping API")
+
+    async def execute(self, query: str, context: Dict[str, Any]) -> AgentResponse:
+        """Procesa consulta sobre shopping y compras"""
+
+        try:
+            from shopping_api import generar_contexto_shopping, recomendar_shopping_turista
+
+            # Obtener contexto de shopping
+            query_lower = query.lower()
+
+            # Si pregunta por recomendaciones generales
+            if any(word in query_lower for word in ['recomendar', 'souvenir', 'llevar', 'regalo']):
+                shopping_context = await recomendar_shopping_turista()
+            else:
+                shopping_context = await generar_contexto_shopping(query)
+
+            kb_context = f"""Eres experto en compras y shopping en Cali, Colombia.
+
+{shopping_context}
+
+INSTRUCCIONES:
+- Proporciona recomendaciones personalizadas
+- Incluye rangos de precios en pesos colombianos (COP)
+- Menciona cómo llegar (MIO, taxi, etc)
+- Da tips prácticos sobre horarios y formas de pago
+- Formato simple sin exceso de asteriscos
+
+Responde en máximo 3 párrafos."""
+
+            # Agregar contexto de memoria si está disponible
+            memory_ctx = context.get('memory_context', '')
+            if memory_ctx:
+                kb_context = f"{kb_context}\n\n{memory_ctx}"
+
+            response_text = await self.gemini.generate_response(
+                user_message=query,
+                conversation_history=[],
+                language='es',
+                knowledge_context=kb_context
+            )
+
+            return AgentResponse(
+                agent_name="ShoppingAgent",
+                content=response_text,
+                metadata={"shopping_api_used": True},
+                success=True
+            )
+        except Exception as e:
+            logger.error(f"Error en ShoppingAgent: {e}")
+            return AgentResponse(
+                agent_name="ShoppingAgent",
+                content="",
+                metadata={"error": str(e)},
+                success=False
+            )
+
 # ============================================================================
 # AGENTE SINTETIZADOR
 # ============================================================================
@@ -373,9 +506,11 @@ class MultiAgentSystem:
         self.lugares_agent = LugaresAgent()
         self.eventos_agent = EventosAgent()
         self.transporte_agent = TransporteAgent()
+        self.noticias_agent = NoticiasAgent()
+        self.shopping_agent = ShoppingAgent()
         self.synthesizer = SynthesizerAgent()
 
-        logger.info("MultiAgentSystem inicializado con todos los agentes")
+        logger.info("MultiAgentSystem inicializado con 6 agentes especializados")
 
     async def process_query(
         self,
@@ -470,6 +605,12 @@ class MultiAgentSystem:
 
         if intent.primary_intent == 'transporte' or 'transporte' in intent.secondary_intents:
             tasks.append(self.transporte_agent.execute(query, context))
+
+        if intent.primary_intent == 'noticias' or 'noticias' in intent.secondary_intents:
+            tasks.append(self.noticias_agent.execute(query, context))
+
+        if intent.primary_intent == 'shopping' or 'shopping' in intent.secondary_intents:
+            tasks.append(self.shopping_agent.execute(query, context))
 
         # Si no hay agentes específicos, usar lugares como default
         if not tasks:

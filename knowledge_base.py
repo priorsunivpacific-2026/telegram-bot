@@ -602,4 +602,15 @@ async def generar_contexto_conocimiento(pregunta_usuario: str) -> str:
             except Exception as e:
                 logger.warning(f"Error obteniendo contexto tráfico: {e}")
 
+    # NUEVO: Agregar centros comerciales si pregunta por shopping
+    if any(word in pregunta_usuario.lower() for word in ['comprar', 'shopping', 'tienda', 'centro comercial', 'souvenir']):
+        try:
+            from shopping_api import CENTROS_COMERCIALES_CALI
+            contexto_partes.append("\n=== PRINCIPALES CENTROS COMERCIALES ===\n")
+            for _, cc in list(CENTROS_COMERCIALES_CALI.items())[:3]:
+                contexto_partes.append(f"🛍️ {cc['nombre']}: {cc['descripcion'][:100]}...\n")
+            contexto_partes.append("\n")
+        except Exception as e:
+            logger.warning(f"Error agregando centros comerciales: {e}")
+
     return "".join(contexto_partes) if contexto_partes else ""
