@@ -13,8 +13,8 @@ Necesito que generes un DIAGRAMA DE FLUJO DETALLADO y ESQUEMA DE ARQUITECTURA pa
 
 === CONTEXTO DEL PROYECTO ===
 
-Nombre: "CaliTurismo Bot Inteligente"
-Descripción: Bot de Telegram con IA que funciona como asistente turístico inteligente para la ciudad de Cali, Colombia.
+Nombre: "AnaMilé - Bot Turístico Inteligente de Cali"
+Descripción: Bot de Telegram con IA y personalidad propia que funciona como asistente turística virtual inteligente para la ciudad de Cali, Colombia. AnaMilé es una asistente cálida, profesional y conocedora de la ciudad que responde en 4 idiomas.
 
 === TECNOLOGÍAS GOOGLE CLOUD UTILIZADAS ===
 
