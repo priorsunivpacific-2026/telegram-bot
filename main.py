@@ -116,7 +116,8 @@ async def start_command(update: Update, context):
     user = update.effective_user
 
     # PASO 1: DETECCIÓN AUTOMÁTICA DE IDIOMA
-    from language_detector import detectar_idioma_telegram, obtener_mensaje_bienvenida
+    from language_detector import detectar_idioma_telegram
+    from bot_personality import get_welcome_message
 
     # Intentar detectar idioma desde Telegram
     idioma_detectado = detectar_idioma_telegram(user)
@@ -143,19 +144,8 @@ async def start_command(update: Update, context):
     if user_lang not in SUPPORTED_LANGUAGES:
         user_lang = idioma_detectado
 
-    # PASO 3: Construir mensaje de bienvenida usando traducciones
-    welcome_text = (
-        f"{get_text('welcome_greeting', user_lang, name=user.first_name)}\n\n"
-        f"{get_text('welcome_intro', user_lang)}\n"
-        f"{get_text('welcome_capabilities', user_lang)}\n\n"
-        f"{get_text('capability_places', user_lang)}\n"
-        f"{get_text('capability_events', user_lang)}\n"
-        f"{get_text('capability_food', user_lang)}\n"
-        f"{get_text('capability_transport', user_lang)}\n"
-        f"{get_text('capability_culture', user_lang)}\n"
-        f"{get_text('capability_directions', user_lang)}\n\n"
-        f"{get_text('welcome_instructions', user_lang)}\n"
-    )
+    # PASO 4: Mensaje de bienvenida personalizado de AnaMilé
+    welcome_text = get_welcome_message(user_lang)
 
     # PASO 3.5: FASE 5 - Botones rapidos de acceso
     keyboard = [
@@ -197,24 +187,9 @@ async def help_command(update: Update, context):
     if user_lang not in SUPPORTED_LANGUAGES:
         user_lang = 'es'
 
-    # Construir texto de ayuda usando traducciones
-    help_text = (
-        f"{get_text('help_title', user_lang)}\n\n"
-        f"{get_text('help_intro', user_lang)}\n"
-        f"{get_text('help_places', user_lang)}\n"
-        f"{get_text('help_events', user_lang)}\n"
-        f"{get_text('help_food', user_lang)}\n"
-        f"{get_text('help_directions', user_lang)}\n"
-        f"{get_text('help_languages', user_lang)}\n\n"
-        f"{get_text('help_examples', user_lang)}\n"
-        f"{get_text('help_ex1', user_lang)}\n"
-        f"{get_text('help_ex2', user_lang)}\n"
-        f"{get_text('help_ex3', user_lang)}\n"
-        f"{get_text('help_ex4', user_lang)}\n\n"
-        f"{get_text('cmd_help', user_lang)}\n"
-        f"{get_text('cmd_info', user_lang)}\n"
-        f"{get_text('cmd_language', user_lang)}"
-    )
+    # Mensaje de ayuda personalizado de AnaMilé
+    from bot_personality import get_help_message
+    help_text = get_help_message(user_lang)
 
     await update.message.reply_text(help_text)
 
@@ -226,17 +201,25 @@ async def info_command(update: Update, context):
     Muestra informacion sobre el usuario y el bot.
     Util para debugging o dar contexto al usuario.
     """
+    from bot_personality import BOT_NAME, BOT_INFO
+
     # Extraemos varios datos utiles del objeto update
     info_text = (
-        "*Informacion del Bot*\n\n"
+        f"*🤖 {BOT_NAME} - Información del Bot*\n\n"
+        f"*Tu información:*\n"
         # @ indica un username de Telegram
         f"- Usuario: @{update.effective_user.username}\n"
         # ID numerico unico de cada usuario
         f"- ID: `{update.effective_user.id}`\n"
         # ID del chat (puede ser diferente en grupos)
-        f"- Chat ID: `{update.effective_chat.id}`\n"
-        "- Plataforma: GCP Cloud Functions 2nd Gen\n"
-        "- Framework: python-telegram-bot\n"
+        f"- Chat ID: `{update.effective_chat.id}`\n\n"
+        f"*Sobre mí:*\n"
+        f"- Nombre: {BOT_NAME}\n"
+        f"- Versión: {BOT_INFO['version']}\n"
+        f"- Conocimiento: {BOT_INFO['knowledge_items']} lugares y datos\n"
+        f"- Idiomas: {', '.join(BOT_INFO['languages_supported']).upper()}\n"
+        f"- Plataforma: Google Cloud Functions Gen2\n"
+        f"- Framework: python-telegram-bot\n"
     )
     await update.message.reply_text(info_text, parse_mode='Markdown')
 

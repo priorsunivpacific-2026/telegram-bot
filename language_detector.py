@@ -178,6 +178,7 @@ def detectar_idioma_completo(mensaje: str, telegram_user=None) -> str:
 def obtener_mensaje_bienvenida(idioma: str) -> str:
     """
     Retorna mensaje de bienvenida en el idioma detectado
+    NOTA: Ahora usando bot_personality.py con personalidad de AnaMilé
 
     Args:
         idioma: Código de idioma
@@ -185,57 +186,8 @@ def obtener_mensaje_bienvenida(idioma: str) -> str:
     Returns:
         Mensaje de bienvenida
     """
-    mensajes = {
-        'es': """¡Hola! 👋 Soy tu asistente turístico de Cali, Colombia.
-
-Puedo ayudarte con:
-🏛️ Lugares turísticos
-🎭 Eventos culturales (con clima)
-🚌 Transporte y rutas (con tráfico en tiempo real)
-📰 Noticias de Cali
-🛍️ Shopping y souvenirs
-🍽️ Gastronomía local
-
-¿Qué te gustaría saber sobre Cali?""",
-
-        'en': """Hello! 👋 I'm your Cali, Colombia tourism assistant.
-
-I can help you with:
-🏛️ Tourist attractions
-🎭 Cultural events (with weather)
-🚌 Transportation and routes (with real-time traffic)
-📰 Cali news
-🛍️ Shopping and souvenirs
-🍽️ Local gastronomy
-
-What would you like to know about Cali?""",
-
-        'pt': """Olá! 👋 Sou seu assistente turístico de Cali, Colômbia.
-
-Posso ajudá-lo com:
-🏛️ Atrações turísticas
-🎭 Eventos culturais (com clima)
-🚌 Transporte e rotas (com trânsito em tempo real)
-📰 Notícias de Cali
-🛍️ Shopping e lembranças
-🍽️ Gastronomia local
-
-O que você gostaria de saber sobre Cali?""",
-
-        'fr': """Bonjour! 👋 Je suis votre assistant touristique de Cali, Colombie.
-
-Je peux vous aider avec:
-🏛️ Attractions touristiques
-🎭 Événements culturels (avec météo)
-🚌 Transport et itinéraires (avec trafic en temps réel)
-📰 Actualités de Cali
-🛍️ Shopping et souvenirs
-🍽️ Gastronomie locale
-
-Que souhaitez-vous savoir sur Cali?"""
-    }
-
-    return mensajes.get(idioma, mensajes['es'])
+    from bot_personality import get_welcome_message
+    return get_welcome_message(idioma)
 
 
 def obtener_estadisticas_deteccion() -> Dict:
