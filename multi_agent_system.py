@@ -99,8 +99,10 @@ class CoordinatorAgent:
         """Fallback simple basado en keywords"""
         message_lower = message.lower()
 
-        # Detección simple
-        if any(kw in message_lower for kw in ['lugar', 'sitio', 'visitar', 'conocer', 'turistico']):
+        # Detección simple con nuevo intent de reservas
+        if any(kw in message_lower for kw in ['reservar', 'reserva', 'booking', 'book', 'agendar', 'apartar']):
+            primary = 'reserva'
+        elif any(kw in message_lower for kw in ['lugar', 'sitio', 'visitar', 'conocer', 'turistico']):
             primary = 'lugares_turisticos'
         elif any(kw in message_lower for kw in ['evento', 'fiesta', 'festival', 'concierto']):
             primary = 'eventos'
@@ -495,22 +497,42 @@ class SynthesizerAgent:
     async def synthesize(
         self,
         user_query: str,
-        agent_responses: List[AgentResponse],
+        agent_responses: List,
         language: str = 'es'
     ) -> str:
         """Sintetiza múltiples respuestas en una coherente"""
 
-        # Si solo hay una respuesta exitosa, retornarla directamente
-        successful = [r for r in agent_responses if r.success]
-        if len(successful) == 1:
-            return successful[0].content
+        # Filtrar respuestas exitosas (pueden ser AgentResponse o Dict)
+        successful = []
+        for r in agent_responses:
+            if isinstance(r, dict):
+                # Respuesta del ReservationAgent (formato Dict)
+                if r.get('success'):
+                    successful.append(r)
+            elif hasattr(r, 'success') and r.success:
+                # AgentResponse tradicional
+                successful.append(r)
 
-        # SI hay múltiples respuestas, simplemente concatenar
-        # (más simple que pedir a Gemini que sintetice)
+        # Si solo hay una respuesta exitosa, retornarla
+        if len(successful) == 1:
+            resp = successful[0]
+            if isinstance(resp, dict):
+                return resp.get('message', 'No hay respuesta disponible')
+            else:
+                return resp.content
+
+        # Si hay múltiples respuestas, concatenar
         if len(successful) > 1:
-            return "\n\n".join([r.content for r in successful])
+            messages = []
+            for resp in successful:
+                if isinstance(resp, dict):
+                    messages.append(resp.get('message', ''))
+                else:
+                    messages.append(resp.content)
+            return "\n\n".join(messages)
         else:
-            return successful[0].content if successful else "Lo siento, no pude procesar tu consulta."
+            # Sin respuestas exitosas
+            return "Lo siento, no pude procesar tu consulta."
 
 # ============================================================================
 # SISTEMA MULTI-AGENTE PRINCIPAL
@@ -526,9 +548,19 @@ class MultiAgentSystem:
         self.transporte_agent = TransporteAgent()
         self.noticias_agent = NoticiasAgent()
         self.shopping_agent = ShoppingAgent()
+
+        # Nuevo agente de reservas
+        try:
+            from reservation_agent import ReservationAgent
+            self.reservation_agent = ReservationAgent()
+            logger.info("ReservationAgent inicializado correctamente")
+        except Exception as e:
+            logger.warning(f"No se pudo inicializar ReservationAgent: {e}")
+            self.reservation_agent = None
+
         self.synthesizer = SynthesizerAgent()
 
-        logger.info("MultiAgentSystem inicializado con 6 agentes especializados")
+        logger.info("MultiAgentSystem inicializado con 7 agentes especializados")
 
     async def process_query(
         self,
@@ -615,19 +647,18 @@ class MultiAgentSystem:
         tasks = []
 
         # Seleccionar agentes según intents
-        if intent.primary_intent == 'lugares_turisticos' or 'lugares_turisticos' in intent.secondary_intents:
+        if intent.primary_intent == 'reserva' and self.reservation_agent:
+            # Para reservas, usar solo el agente de reservas (no paralelizar)
+            tasks.append(self.reservation_agent.execute(query, context))
+        elif intent.primary_intent == 'lugares_turisticos' or 'lugares_turisticos' in intent.secondary_intents:
             tasks.append(self.lugares_agent.execute(query, context))
-
-        if intent.primary_intent == 'eventos' or 'eventos' in intent.secondary_intents:
+        elif intent.primary_intent == 'eventos' or 'eventos' in intent.secondary_intents:
             tasks.append(self.eventos_agent.execute(query, context))
-
-        if intent.primary_intent == 'transporte' or 'transporte' in intent.secondary_intents:
+        elif intent.primary_intent == 'transporte' or 'transporte' in intent.secondary_intents:
             tasks.append(self.transporte_agent.execute(query, context))
-
-        if intent.primary_intent == 'noticias' or 'noticias' in intent.secondary_intents:
+        elif intent.primary_intent == 'noticias' or 'noticias' in intent.secondary_intents:
             tasks.append(self.noticias_agent.execute(query, context))
-
-        if intent.primary_intent == 'shopping' or 'shopping' in intent.secondary_intents:
+        elif intent.primary_intent == 'shopping' or 'shopping' in intent.secondary_intents:
             tasks.append(self.shopping_agent.execute(query, context))
 
         # Si no hay agentes específicos, usar lugares como default
