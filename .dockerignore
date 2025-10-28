@@ -1,0 +1,61 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+ENV/
+.venv
+
+# Testing
+.pytest_cache/
+.coverage
+htmlcov/
+*.log
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Git
+.git/
+.gitignore
+
+# Documentation
+README.md
+*.md
+docs/
+
+# Database (si usas SQLite local)
+*.db
+*.sqlite
+*.sqlite3
+
+# Secrets y configs locales
+.env
+.env.local
+*.key
+*.pem
+
+# Temporal
+tmp/
+temp/
+*.tmp
+
+# Node (si hay)
+node_modules/
+package-lock.json
+yarn.lock
+
+# Cloud Functions (no necesario para Cloud Run)
+.gcloudignore
+
+# Tests
+test_*.py
+*_test.py
+tests/
