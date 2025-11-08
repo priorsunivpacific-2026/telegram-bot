@@ -199,7 +199,7 @@ Hora: {reservation_data.get('reservation_time', 'No especificada')}
 Número de personas: {reservation_data.get('num_people', 'N/A')}
 Idioma preferido: {reservation_data.get('language', 'es').upper()}
 
-{f"=== Solicitudes Especiales ===\\n{reservation_data.get('special_requests')}" if reservation_data.get('special_requests') else ''}
+{'=== Solicitudes Especiales ===' + chr(10) + reservation_data.get('special_requests') if reservation_data.get('special_requests') else ''}
 
 ---
 Solicitud generada automáticamente por AnaMilé Bot de Turismo Cali
