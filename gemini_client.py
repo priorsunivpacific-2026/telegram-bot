@@ -104,9 +104,9 @@ class GeminiClient:
         genai.configure(api_key=api_key)
 
         # Parametros del modelo
-        # Usar gemini-pro-latest que SI existe en la API actual
+        # Usar gemini-2.0-flash-exp - modelo experimental más reciente
         # Ver lista de modelos disponibles en la API
-        self.model_name = os.environ.get('GEMINI_MODEL', 'gemini-pro-latest')
+        self.model_name = os.environ.get('GEMINI_MODEL', 'gemini-2.0-flash-exp')
         self.temperature = float(os.environ.get('GEMINI_TEMPERATURE', '0.7'))
         self.max_tokens = int(os.environ.get('GEMINI_MAX_TOKENS', '2048'))
 

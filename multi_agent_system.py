@@ -39,10 +39,10 @@ if GEMINI_API_KEY:
     genai.configure(api_key=GEMINI_API_KEY)
 
 # Modelos por tarea (optimización de costos)
-# NOTA: Usar nombres que existen en API v1beta de google-generativeai v0.3.2
-MODEL_FLASH = 'gemini-pro'           # Modelo principal (compatible)
-MODEL_PRO = 'gemini-pro'             # Completo para tareas complejas
-MODEL_FLASH_8B = 'gemini-pro'        # Usar mismo modelo por compatibilidad
+# NOTA: Usando gemini-2.0-flash-exp - modelo experimental más reciente
+MODEL_FLASH = 'gemini-2.0-flash-exp'           # Modelo principal
+MODEL_PRO = 'gemini-2.0-flash-exp'             # Completo para tareas complejas
+MODEL_FLASH_8B = 'gemini-2.0-flash-exp'        # Modelo rápido
 
 # ============================================================================
 # DATA CLASSES
