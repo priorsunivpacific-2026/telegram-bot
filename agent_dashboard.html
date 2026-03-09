@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ADK Multi-Agent System Core</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-color: #050510;
+            --card-bg: rgba(20, 20, 35, 0.6);
+            --border-color: rgba(255, 255, 255, 0.1);
+            --text-primary: #e0e0e0;
+            --text-secondary: #9090a0;
+            --accent-blue: #00f2ff;
+            --accent-purple: #bc13fe;
+            --accent-green: #0aff68;
+            --accent-red: #ff2a6d;
+            --glass-border: 1px solid rgba(255, 255, 255, 0.05);
+            --neon-shadow-blue: 0 0 10px rgba(0, 242, 255, 0.3);
+            --neon-shadow-purple: 0 0 10px rgba(188, 19, 254, 0.3);
+            --neon-shadow-green: 0 0 10px rgba(10, 255, 104, 0.3);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-primary);
+            font-family: 'Inter', sans-serif;
+            height: 100vh;
+            overflow: hidden;
+            display: grid;
+            grid-template-columns: 300px 1fr 350px;
+            grid-template-rows: 60px 1fr;
+            background-image: 
+                radial-gradient(circle at 10% 20%, rgba(188, 19, 254, 0.1) 0%, transparent 20%),
+                radial-gradient(circle at 90% 80%, rgba(0, 242, 255, 0.1) 0%, transparent 20%);
+        }
+
+        /* --- Header --- */
+        header {
+            grid-column: 1 / -1;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 2rem;
+            border-bottom: var(--glass-border);
+            backdrop-filter: blur(10px);
+            background: rgba(5, 5, 16, 0.8);
+            z-index: 10;
+        }
+
+        .logo {
+            font-family: 'JetBrains Mono', monospace;
+            font-weight: 700;
+            font-size: 1.2rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            color: var(--accent-blue);
+            text-shadow: var(--neon-shadow-blue);
+        }
+
+        .system-status {
+            display: flex;
+            gap: 2rem;
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+        }
+
+        .status-item {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background-color: var(--text-secondary);
+        }
+
+        .status-dot.active {
+            background-color: var(--accent-green);
+            box-shadow: var(--neon-shadow-green);
+            animation: pulse 2s infinite;
+        }
+
+        /* --- Sidebar (Agents) --- */
+        .sidebar {
+            border-right: var(--glass-border);
+            padding: 1.5rem;
+            background: var(--card-bg);
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+        }
+
+        .section-title {
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--text-secondary);
+            margin-bottom: 0.5rem;
+        }
+
+        .agent-card {
+            background: rgba(255,255,255,0.03);
+            border: var(--glass-border);
+            padding: 1rem;
+            border-radius: 8px;
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .agent-card.active {
+            border-color: var(--accent-blue);
+            background: rgba(0, 242, 255, 0.05);
+            box-shadow: inset 0 0 20px rgba(0, 242, 255, 0.1);
+        }
+
+        .agent-card.processing::after {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            height: 2px;
+            background: var(--accent-blue);
+            width: 100%;
+            animation: scan 1.5s infinite linear;
+        }
+
+        .agent-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 0.5rem;
+        }
+
+        .agent-name {
+            font-weight: 600;
+            font-size: 0.9rem;
+        }
+
+        .agent-status {
+            font-size: 0.7rem;
+            padding: 2px 6px;
+            border-radius: 4px;
+            background: rgba(255,255,255,0.1);
+        }
+
+        .agent-role {
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+        }
+
+        /* --- Main Visualization (Graph) --- */
+        .main-viz {
+            position: relative;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background-image: 
+                linear-gradient(rgba(255,255,255,0.02) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255,255,255,0.02) 1px, transparent 1px);
+            background-size: 40px 40px;
+        }
+
+        .node-container {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            gap: 4rem;
+        }
+
+        .node-row {
+            display: flex;
+            gap: 4rem;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .node {
+            width: 120px;
+            height: 120px;
+            border-radius: 50%;
+            background: var(--bg-color);
+            border: 2px solid var(--border-color);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            z-index: 2;
+            transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+
+        .node i {
+            font-size: 2rem;
+            margin-bottom: 0.5rem;
+            color: var(--text-secondary);
+            transition: color 0.3s;
+        }
+
+        .node span {
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+            font-weight: 600;
+        }
+
+        .node.active {
+            border-color: var(--accent-blue);
+            box-shadow: 0 0 30px rgba(0, 242, 255, 0.2);
+            transform: scale(1.1);
+        }
+
+        .node.active i, .node.active span {
+            color: var(--accent-blue);
+            text-shadow: var(--neon-shadow-blue);
+        }
+
+        .node.security.active {
+            border-color: var(--accent-green);
+            box-shadow: 0 0 30px rgba(10, 255, 104, 0.2);
+        }
+        .node.security.active i, .node.security.active span { color: var(--accent-green); text-shadow: var(--neon-shadow-green); }
+
+        .node.router.active {
+            border-color: var(--accent-purple);
+            box-shadow: 0 0 30px rgba(188, 19, 254, 0.2);
+        }
+        .node.router.active i, .node.router.active span { color: var(--accent-purple); text-shadow: var(--neon-shadow-purple); }
+
+
+        /* Connections lines would normally be SVG, simplifying for demo with pseudo elements or simpler CSS */
+        .connection-lines {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 1;
+        }
+
+        /* --- Logs Panel --- */
+        .logs-panel {
+            background: #0a0a12;
+            border-left: var(--glass-border);
+            display: flex;
+            flex-direction: column;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.8rem;
+        }
+
+        .logs-header {
+            padding: 1rem;
+            border-bottom: var(--glass-border);
+            font-weight: 600;
+            color: var(--text-secondary);
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .logs-content {
+            flex: 1;
+            padding: 1rem;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+
+        .log-entry {
+            display: flex;
+            gap: 0.5rem;
+            opacity: 0;
+            animation: fadeIn 0.3s forwards;
+            border-left: 2px solid transparent;
+            padding-left: 0.5rem;
+        }
+        
+        .log-entry.info { border-left-color: var(--accent-blue); color: var(--text-primary); }
+        .log-entry.security { border-left-color: var(--accent-green); color: var(--accent-green); }
+        .log-entry.router { border-left-color: var(--accent-purple); color: var(--accent-purple); }
+        .log-entry.error { border-left-color: var(--accent-red); color: var(--accent-red); }
+
+        .timestamp {
+            color: var(--text-secondary);
+            font-size: 0.7rem;
+            min-width: 60px;
+        }
+
+        /* --- User Input Overlay --- */
+        .user-input-container {
+            position: absolute;
+            bottom: 2rem;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(20, 20, 35, 0.9);
+            padding: 1rem 2rem;
+            border-radius: 50px;
+            border: var(--glass-border);
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+            backdrop-filter: blur(20px);
+            z-index: 100;
+            width: 500px;
+        }
+
+        .user-avatar {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: var(--text-secondary);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #000;
+            font-weight: bold;
+        }
+
+        .input-display {
+            font-family: 'Inter', sans-serif;
+            color: var(--text-primary);
+            font-size: 0.95rem;
+            flex: 1;
+        }
+        
+        .typing-cursor {
+            display: inline-block;
+            width: 2px;
+            height: 15px;
+            background: var(--accent-blue);
+            animation: blink 1s infinite;
+            vertical-align: middle;
+            margin-left: 2px;
+        }
+
+        /* --- Animations --- */
+        @keyframes pulse {
+            0% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.5; transform: scale(0.9); }
+            100% { opacity: 1; transform: scale(1); }
+        }
+
+        @keyframes scan {
+            0% { transform: translateX(-100%); }
+            100% { transform: translateX(100%); }
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(5px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        @keyframes blink { 50% { opacity: 0; } }
+
+        /* SVG connection styles */
+        .conn-path {
+            fill: none;
+            stroke: var(--border-color);
+            stroke-width: 2;
+            stroke-dasharray: 10;
+        }
+
+        .conn-path.active {
+            stroke: var(--accent-blue);
+            stroke-dasharray: 20; /* Make dashes longer or solid */
+            stroke-dashoffset: 100;
+            animation: dash 1s linear infinite;
+        }
+
+        @keyframes dash {
+            to { stroke-dashoffset: 0; }
+        }
+
+    </style>
+    <!-- Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+
+    <header>
+        <div class="logo">
+            <i class="fa-solid fa-code-branch"></i>
+            ADK CORE
+        </div>
+        <div class="system-status">
+            <div class="status-item">
+                <div class="status-dot active"></div>
+                SYSTEM ONLINE
+            </div>
+            <div class="status-item">
+                <i class="fa-solid fa-shield-halved" style="color: var(--accent-green)"></i>
+                SECURITY LAYER ACTIVE
+            </div>
+            <div class="status-item">
+                <i class="fa-solid fa-bolt" style="color: var(--accent-blue)"></i>
+                LATENCY: 12ms
+            </div>
+        </div>
+    </header>
+
+    <div class="sidebar">
+        <div class="section-title">Orchestration</div>
+        
+        <div class="agent-card" id="card-security">
+            <div class="agent-header">
+                <span class="agent-name">Security Guard</span>
+                <span class="agent-status" style="color:var(--accent-green)">IDLE</span>
+            </div>
+            <div class="agent-role">Input Validation & Auth</div>
+        </div>
+
+        <div class="agent-card" id="card-router">
+            <div class="agent-header">
+                <span class="agent-name">Intent Router</span>
+                <span class="agent-status">IDLE</span>
+            </div>
+            <div class="agent-role">Agent Selection Strategy</div>
+        </div>
+
+        <div class="section-title">Workers</div>
+
+        <div class="agent-card" id="card-lugares">
+            <div class="agent-header">
+                <span class="agent-name">Lugares Agent</span>
+                <span class="agent-status">IDLE</span>
+            </div>
+            <div class="agent-role">Tours & Locations Specialist</div>
+        </div>
+
+        <div class="agent-card" id="card-eventos">
+            <div class="agent-header">
+                <span class="agent-name">Eventos Agent</span>
+                <span class="agent-status">IDLE</span>
+            </div>
+            <div class="agent-role">Events & Calendar Manager</div>
+        </div>
+    </div>
+
+    <div class="main-viz">
+        <svg class="connection-lines" id="svg-connections">
+            <!-- Lines will be drawn by JS ideally, or hardcoded for simple positions -->
+            <!-- Simplified: Logic controlled lines -->
+        </svg>
+
+        <div class="node-container">
+            <div class="node-row" style="margin-bottom: 2rem;">
+                <div class="node security" id="node-security">
+                    <i class="fa-solid fa-shield-halved"></i>
+                    <span>SECURITY</span>
+                </div>
+            </div>
+            <div class="node-row" style="margin-bottom: 2rem;">
+                <div class="node router" id="node-router">
+                    <i class="fa-solid fa-network-wired"></i>
+                    <span>ROUTER</span>
+                </div>
+            </div>
+            <div class="node-row">
+                <div class="node" id="node-lugares">
+                    <i class="fa-solid fa-map-location-dot"></i>
+                    <span>LUGARES</span>
+                </div>
+                <div class="node" id="node-eventos">
+                    <i class="fa-solid fa-calendar-star"></i>
+                    <span>EVENTOS</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="user-input-container">
+            <div class="user-avatar">U</div>
+            <div class="input-display" id="user-text"> Waiting for input...</div>
+            <div class="typing-cursor"></div>
+        </div>
+    </div>
+
+    <div class="logs-panel">
+        <div class="logs-header">
+            <span>LIVE EXECUTION LOG</span>
+            <span style="font-size: 0.7rem; opacity: 0.7;">TRACE ID: 0x8F2A9C</span>
+        </div>
+        <div class="logs-content" id="logs">
+            <div class="log-entry info">
+                <span class="timestamp">10:00:01</span>
+                <span>System initialized. Waiting for requests.</span>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const logs = document.getElementById('logs');
+        const userText = document.getElementById('user-text');
+        
+        function addLog(type, message) {
+            const date = new Date();
+            const time = date.toTimeString().split(' ')[0] + '.' + Math.floor(date.getMilliseconds()/10);
+            
+            const div = document.createElement('div');
+            div.className = `log-entry ${type}`;
+            div.innerHTML = `
+                <span class="timestamp">${time}</span>
+                <span>${message}</span>
+            `;
+            logs.appendChild(div);
+            logs.scrollTop = logs.scrollHeight;
+        }
+
+        function setNodeActive(id, active) {
+            const el = document.getElementById(`node-${id}`);
+            if (active) el.classList.add('active');
+            else el.classList.remove('active');
+        }
+
+        function setCardActive(id, active, statusText = "PROCESSING") {
+            const el = document.getElementById(`card-${id}`);
+            const status = el.querySelector('.agent-status');
+            
+            if (active) {
+                el.classList.add('active');
+                if (statusText === 'PROCESSING') el.classList.add('processing');
+                status.innerText = statusText;
+                status.style.color = 'var(--accent-blue)';
+            } else {
+                el.classList.remove('active');
+                el.classList.remove('processing');
+                status.innerText = 'IDLE';
+                status.style.color = 'var(--text-secondary)';
+            }
+        }
+
+        function typeWriter(text, elementId, speed = 30) {
+            return new Promise(resolve => {
+                const el = document.getElementById(elementId);
+                el.innerHTML = '';
+                let i = 0;
+                function type() {
+                    if (i < text.length) {
+                        el.innerHTML += text.charAt(i);
+                        i++;
+                        setTimeout(type, speed);
+                    } else {
+                        resolve();
+                    }
+                }
+                type();
+            });
+        }
+
+        function wait(ms) {
+            return new Promise(resolve => setTimeout(resolve, ms));
+        }
+
+        async function runSimulation() {
+            await wait(1000);
+            
+            // Step 1: User Input
+            addLog('info', 'Incoming request received via Webhook.');
+            await typeWriter('Hola, quiero un plan para visitar naturaleza en Cali este fin de semana.', 'user-text', 40);
+            await wait(500);
+
+            // Step 2: Security
+            addLog('security', 'Validating payload integrity...');
+            setNodeActive('security', true);
+            setCardActive('security', true, 'SCANNING');
+            await wait(800);
+            addLog('security', 'Status: CLEAN. User authenticated. Rate limit: OK.');
+            setCardActive('security', false);
+            setNodeActive('security', false);
+
+            // Step 3: Routing
+            addLog('router', 'Analyzing intent with Gemini Pro...');
+            setNodeActive('router', true);
+            setCardActive('router', true, 'ROUTING');
+            await wait(1000);
+            addLog('router', 'Intent identified: TOURISM_PLANNING (Confidence: 0.98)');
+            addLog('router', 'Decomposing task: Requires [LugaresAgent] AND [EventosAgent]');
+            setNodeActive('router', false);
+            setCardActive('router', false);
+
+            // Step 4: Parallel Agents
+            addLog('info', 'Dispatching sub-tasks to worker agents...');
+            
+            // Parallel visualization
+            setNodeActive('lugares', true);
+            setNodeActive('eventos', true);
+            setCardActive('lugares', true, 'SEARCHING');
+            setCardActive('eventos', true, 'CHECKING');
+            
+            await wait(600);
+            addLog('info', '[LugaresAgent] Searching vector DB for "naturaleza"...');
+            await wait(400);
+            addLog('info', '[EventosAgent] Fetching calendar for "this weekend"...');
+            await wait(1000);
+            
+            addLog('info', '[LugaresAgent] Found 3 top matches: Pance, Farallones, Cristo Rey.');
+            setCardActive('lugares', false); // Done
+            
+            await wait(300);
+            addLog('info', '[EventosAgent] Found 2 matches: Farmers Market, Bird Watching.');
+            setCardActive('eventos', false); // Done
+
+            // Step 5: Synthesis
+            setNodeActive('lugares', false);
+            setNodeActive('eventos', false);
+            setNodeActive('router', true); // Back to router/aggregator
+            addLog('router', 'Synthesizing final response...');
+            await wait(800);
+            addLog('info', 'Response object created. Sending to Gateway.');
+            
+            // Final
+            setNodeActive('router', false);
+            document.querySelector('.input-display').innerHTML = '<span style="color:var(--accent-green)">Response Sent successfully.</span>';
+            addLog('info', 'Transaction Complete. Latency: 1.2s');
+
+        }
+
+        // Auto start
+        setTimeout(runSimulation, 1000);
+
+    </script>
+</body>
+</html>

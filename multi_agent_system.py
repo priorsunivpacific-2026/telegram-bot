@@ -12,6 +12,10 @@ OPTIMIZACIONES:
 - Context Caching para KB estática (ahorro 90% costos)
 - Modelos apropiados por tarea (Pro/Flash/Nano)
 - Parallel execution (reducción 60% latencia)
+
+ACTUALIZACIÓN 2024:
+- Integración con Google ADK nativo (adk_agents/)
+- Fallback automático al sistema legacy si ADK no disponible
 """
 
 import os
@@ -20,10 +24,12 @@ import json
 from typing import Dict, List, Any, Optional
 from dataclasses import dataclass
 
-# NOTA: google-adk usa API diferente a la documentación pública
-# En v0.2.0 no existe el módulo 'adk' directamente
-# Usaremos google.generativeai para crear un sistema multi-agente SIMPLIFICADO
-# compatible con la infraestructura actual
+# Intentar importar ADK Runner
+try:
+    from adk_runner import get_adk_runner, process_with_adk, ADK_AVAILABLE
+    USE_ADK = ADK_AVAILABLE
+except ImportError:
+    USE_ADK = False
 
 import google.generativeai as genai
 from knowledge_base import LUGARES_TURISTICOS, EVENTOS, generar_contexto_conocimiento

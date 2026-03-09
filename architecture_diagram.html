@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ADK Architecture Diagram</title>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;700&family=Roboto:wght@400;500&display=swap"
+        rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/mermaid/10.9.0/mermaid.min.js"></script>
+    <style>
+        body {
+            margin: 0;
+            padding: 40px;
+            background-color: #f8f9fa;
+            /* Google Light Gray */
+            font-family: 'Google Sans', 'Roboto', sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            /* Dot grid background for that "canvas" feel (n8n/editor style) */
+            background-image: radial-gradient(#dfe1e5 1px, transparent 1px);
+            background-size: 20px 20px;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        h1 {
+            color: #202124;
+            font-size: 24px;
+            margin-bottom: 20px;
+            background: white;
+            padding: 10px 24px;
+            border-radius: 24px;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12), 0 1px 2px rgba(0, 0, 0, 0.24);
+            z-index: 10;
+        }
+
+        #diagram-container {
+            background: rgba(255, 255, 255, 0.95);
+            padding: 20px;
+            border-radius: 16px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+            width: 95%;
+            height: 85%;
+            overflow: auto;
+            position: relative;
+            border: 1px solid #e0e0e0;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+        }
+
+        /* Error message style */
+        #error-message {
+            display: none;
+            color: #d93025;
+            background: #fce8e6;
+            padding: 20px;
+            border-radius: 8px;
+            border: 1px solid #c5221f;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 100;
+        }
+
+        /* Mermaid specific overrides for cleaner look */
+        .node rect,
+        .node circle,
+        .node polygon,
+        .node path {
+            fill: #fff;
+            /* Default fill */
+        }
+
+        .edgePath .path {
+            stroke: #5f6368 !important;
+            stroke-width: 2px !important;
+            opacity: 0.8;
+        }
+
+        .cluster rect {
+            fill: #fff !important;
+            stroke: #dadce0 !important;
+            rx: 8px;
+            ry: 8px;
+        }
+
+        /* Ensure text is readable */
+        tspan {
+            font-family: 'Roboto', sans-serif !important;
+        }
+    </style>
+</head>
+
+<body>
+
+    <h1>Pacific Labs • ADK Cloud Architecture</h1>
+
+    <div id="error-message"></div>
+
+    <div id="diagram-container">
+        <div class="mermaid">
+            %%{init: {
+            'theme': 'base',
+            'themeVariables': {
+            'fontFamily': 'Roboto',
+            'fontSize': '16px',
+            'lineColor': '#5f6368',
+            'primaryColor': '#e8f0fe',
+            'primaryBorderColor': '#4285F4'
+            },
+            'flowchart': {
+            'curve': 'basis',
+            'htmlLabels': true
+            }
+            }}%%
+            graph TB
+            %% Definición de Estilos
+            classDef google fill:#e8f0fe,stroke:#4285F4,stroke-width:2px,color:#1967d2,rx:10,ry:10;
+            classDef agent fill:#e6f4ea,stroke:#34A853,stroke-width:2px,color:#137333,rx:10,ry:10;
+            classDef external fill:#fef7e0,stroke:#FBBC05,stroke-width:2px,color:#b06000,rx:10,ry:10,stroke-dasharray: 5
+            5;
+            classDef storage fill:#fce8e6,stroke:#EA4335,stroke-width:2px,color:#c5221f,rx:10,ry:10;
+            classDef user fill:#3c4043,stroke:#202124,stroke-width:2px,color:#fff,rx:20,ry:20;
+
+            %% Nodos Principales
+            User["👤 Usuario Turista"]:::user -->|Mensaje en Telegram| TelegramAPI["📡 Telegram Webhook"]:::external
+            TelegramAPI -->|POST Request| GCF("☁️ Cloud Function Gen2<br />Orquestador Principal"):::google
+
+            subgraph GCP["Google Cloud Platform (Serverless Core)"]
+            direction TB
+            GCF -->|Consulta/Guarda Contexto| Memory[("🗄️ MemoryDB SQLite<br />Persistent Storage")]:::storage
+            Memory --> GCF
+            GCF -->|Análisis Inicial| Coordinator{"🎯 CoordinatorAgent<br />Intent Detection"}:::agent
+            end
+
+            subgraph Agents["Sistema Multi-Agente (Especialistas)"]
+            direction TB
+            Coordinator -->|Intent: lugares| AgentLugares["🏛️ LugaresAgent"]:::agent
+            Coordinator -->|Intent: eventos| AgentEventos["🎭 EventosAgent"]:::agent
+            Coordinator -->|Intent: transporte| AgentTransp["🚌 TransporteAgent"]:::agent
+            Coordinator -->|Intent: noticias| AgentNoticias["📰 NoticiasAgent"]:::agent
+            Coordinator -->|Intent: shopping| AgentShop["🛍️ ShoppingAgent"]:::agent
+            end
+
+            subgraph Data["Capa de Datos Externos & APIs"]
+            direction TB
+            AgentLugares -->|RAG Search| RAG["📚 RAG Vector DB<br />349 Chunks Guías"]:::storage
+            AgentLugares -->|Query| KB_Tours["🎫 KB: Lighthouse Tours & TripAdvisor"]:::storage
+
+            AgentEventos -->|Scrape| Scraper["🌐 VisitCali Scraper"]:::external
+            AgentEventos -->|Get Forecast| WeatherAPI["🌤️ Open-Meteo API"]:::external
+
+            AgentTransp -->|Get Estimations| TrafficAPI["🚦 Traffic API"]:::external
+
+            AgentNoticias -->|Fetch News| GNewsAPI["📡 GNews.io API"]:::external
+
+            AgentShop -->|Query| KB_Shop["🏪 KB: Malls & Souvenirs"]:::storage
+            end
+
+            %% Síntesis y Salida
+            RAG & KB_Tours & Scraper & WeatherAPI & TrafficAPI & GNewsAPI & KB_Shop -.->|Datos Crudos + Contexto|
+            Synthesizer["🔄 SynthesizerAgent"]:::agent
+
+            Synthesizer -->|Prompt Estructurado| Gemini("🧠 Google Gemini AI Pro<br />Generación de Respuesta"):::google
+            Gemini -->|Respuesta en Lenguaje Natural| GCF
+            GCF -->|Respuesta Final| TelegramOut["📤 Telegram API Send"]:::external
+            TelegramOut --> User
+
+            %% Leyenda
+            linkStyle default stroke-width:2px,fill:none,stroke:#9aa0a6;
+        </div>
+    </div>
+
+    <script>
+        try {
+            mermaid.initialize({
+                startOnLoad: true,
+                securityLevel: 'loose', // Needed for some HTML labels sometimes
+            });
+        } catch (e) {
+            document.getElementById('error-message').style.display = 'block';
+            document.getElementById('error-message').textContent = 'Error initializing Mermaid: ' + e.message;
+        }
+    </script>
+</body>
+
+</html>

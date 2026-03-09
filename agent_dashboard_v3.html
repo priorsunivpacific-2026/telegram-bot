@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ADK Multi-Agent Architecture | Deep Dive</title>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&family=Google+Sans:wght@400;500;700&family=Roboto+Mono:wght@400;500&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root {
+            --bg-canvas: #f0f2f5;
+            --layer-bg: #ffffff;
+            --border: #e0e0e0;
+            --primary: #1a73e8;
+            /* Blue */
+            --secondary: #ea4335;
+            /* Red */
+            --tertiary: #fbbc04;
+            /* Yellow */
+            --green: #34a853;
+            /* Green */
+            --purple: #ab47bc;
+            /* Purple */
+            --text-main: #202124;
+            --text-light: #5f6368;
+            --elevation: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+
+        body {
+            margin: 0;
+            font-family: 'Roboto', sans-serif;
+            background: var(--bg-canvas);
+            color: var(--text-main);
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* --- Header --- */
+        header {
+            background: #fff;
+            padding: 12px 24px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            z-index: 100;
+        }
+
+        .title-block h1 {
+            font-family: 'Google Sans';
+            font-size: 1.2rem;
+            margin: 0;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .title-block .tag {
+            background: #e8f0fe;
+            color: var(--primary);
+            font-size: 0.7rem;
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-weight: 500;
+        }
+
+        .kpi-row {
+            display: flex;
+            gap: 20px;
+            font-size: 0.8rem;
+            color: var(--text-light);
+        }
+
+        .kpi b {
+            color: var(--text-main);
+            font-weight: 600;
+        }
+
+        /* --- Main Layout: 5 Layers --- */
+        .diagram-wrapper {
+            flex: 1;
+            padding: 24px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            position: relative;
+            overflow-y: auto;
+        }
+
+        .layer-container {
+            position: relative;
+            background: var(--layer-bg);
+            border: 1px dashed var(--border);
+            border-radius: 8px;
+            padding: 16px;
+            min-height: 80px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .layer-label {
+            position: absolute;
+            left: -10px;
+            top: 50%;
+            transform: translateY(-50%) rotate(-90deg);
+            background: #3c4043;
+            color: #fff;
+            font-size: 0.7rem;
+            padding: 4px 8px;
+            border-radius: 4px;
+            white-space: nowrap;
+            letter-spacing: 1px;
+            z-index: 10;
+        }
+
+        /* --- Nodes --- */
+        .node {
+            background: #fff;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 12px;
+            width: 180px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            position: relative;
+            z-index: 2;
+        }
+
+        .node-header {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-weight: 500;
+            font-size: 0.9rem;
+        }
+
+        .node-model {
+            font-family: 'Roboto Mono', monospace;
+            font-size: 0.7rem;
+            color: var(--text-light);
+            background: #f1f3f4;
+            padding: 2px 6px;
+            border-radius: 4px;
+            display: inline-block;
+        }
+
+        .node.active {
+            transform: scale(1.05);
+            box-shadow: 0 8px 16px rgba(0, 0, 0, 0.15);
+            border-color: var(--primary);
+        }
+
+        .node.active::after {
+            content: '';
+            position: absolute;
+            inset: -2px;
+            border-radius: 10px;
+            border: 2px solid var(--primary);
+            animation: pulse 1.5s infinite;
+        }
+
+        .parallel-group {
+            display: flex;
+            gap: 24px;
+        }
+
+        /* --- Specific Styles --- */
+        /* Webhook */
+        .node.webhook {
+            border-left: 4px solid var(--text-light);
+        }
+
+        /* Coordinator */
+        .node.coordinator {
+            border-left: 4px solid var(--primary);
+        }
+
+        /* Agents */
+        .node.lugares {
+            border-left: 4px solid var(--green);
+        }
+
+        .node.gastro {
+            border-left: 4px solid var(--secondary);
+        }
+
+        .node.transporte {
+            border-left: 4px solid var(--tertiary);
+        }
+
+        /* KB Cache Badge */
+        .cache-badge {
+            position: absolute;
+            top: -10px;
+            right: -10px;
+            background: var(--green);
+            color: white;
+            font-size: 0.65rem;
+            padding: 4px 8px;
+            border-radius: 12px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+            opacity: 0;
+            transform: scale(0.5);
+            transition: all 0.3s;
+        }
+
+        .cache-badge.hit {
+            opacity: 1;
+            transform: scale(1);
+        }
+
+        /* Shared Session State (Central Bus) */
+        .shared-state-bus {
+            width: 60%;
+            height: 60px;
+            background: #37474f;
+            border-radius: 8px;
+            color: #fff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: 'Roboto Mono';
+            font-size: 0.8rem;
+            position: relative;
+            box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.3);
+            margin: 10px 0;
+            overflow: hidden;
+        }
+
+        .state-data {
+            color: #81d4fa;
+        }
+
+        /* Synthesizer */
+        .node.synthesizer {
+            border-left: 4px solid var(--purple);
+            width: 220px;
+        }
+
+        /* --- Connections (SVG) --- */
+        .connections {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 1;
+        }
+
+        .conn-path {
+            fill: none;
+            stroke: #cfd8dc;
+            stroke-width: 2;
+        }
+
+        .conn-path.active {
+            stroke: var(--primary);
+            stroke-dasharray: 8;
+            animation: flow 0.5s linear infinite;
+        }
+
+        /* --- Animations --- */
+        @keyframes pulse {
+            0% {
+                opacity: 1;
+            }
+
+            50% {
+                opacity: 0;
+            }
+
+            100% {
+                opacity: 1;
+            }
+        }
+
+        @keyframes flow {
+            from {
+                stroke-dashoffset: 8;
+            }
+
+            to {
+                stroke-dashoffset: 0;
+            }
+        }
+
+        /* --- Log Panel (Right) --- */
+        .log-panel {
+            position: fixed;
+            right: 24px;
+            top: 80px;
+            width: 300px;
+            height: calc(100vh - 100px);
+            background: #fff;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 16px;
+            box-shadow: var(--elevation);
+            display: flex;
+            flex-direction: column;
+        }
+
+        .log-header {
+            font-weight: 600;
+            font-size: 0.9rem;
+            margin-bottom: 12px;
+            border-bottom: 1px solid #eee;
+            padding-bottom: 8px;
+        }
+
+        .log-content {
+            flex: 1;
+            overflow-y: auto;
+            font-family: 'Roboto Mono';
+            font-size: 0.75rem;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .log-line {
+            padding: 4px;
+            border-bottom: 1px solid #f5f5f5;
+            color: #444;
+        }
+
+        .log-line span {
+            color: var(--primary);
+            font-weight: bold;
+        }
+    </style>
+</head>
+
+<body>
+
+    <header>
+        <div class="title-block">
+            <h1><i class="fa-solid fa-cloud"></i> ADK Architecture v3.0</h1>
+            <span class="tag">Production View</span>
+        </div>
+        <div class="kpi-row">
+            <div>Cost/1k: <b>$0.15</b> (vs $0.50)</div>
+            <div>Latency: <b>420ms</b> (vs 1.2s)</div>
+            <div>Cache Hit: <b>75%</b></div>
+        </div>
+    </header>
+
+    <div class="diagram-wrapper">
+        <svg class="connections" id="svg-grid"></svg>
+
+        <!-- Layer 1: Entry -->
+        <div class="layer-container" id="layer-1">
+            <div class="layer-label">LAYER 1: ENTRY</div>
+            <div class="node webhook" id="node-webhook">
+                <div class="node-header"><i class="fa-solid fa-satellite-dish"></i> Webhook</div>
+                <div class="node-model">Cloud Function Gen2</div>
+            </div>
+        </div>
+
+        <!-- Layer 2: Coordinator -->
+        <div class="layer-container" id="layer-2">
+            <div class="layer-label">LAYER 2: ROUTER</div>
+            <div class="node coordinator" id="node-coordinator">
+                <div class="node-header"><i class="fa-solid fa-route"></i> Coordinator</div>
+                <div class="node-model">Gemini 1.5 Flash</div>
+            </div>
+        </div>
+
+        <!-- Layer 3: Agents -->
+        <div class="layer-container" id="layer-3" style="min-height: 180px;">
+            <div class="layer-label">LAYER 3: WORKERS</div>
+            <div class="parallel-group">
+                <div class="node lugares" id="node-lugares">
+                    <div class="cache-badge" id="badge-cache">CACHE HIT (90% OFF)</div>
+                    <div class="node-header"><i class="fa-solid fa-map"></i> Lugares</div>
+                    <div class="node-model">Gemini 1.5 Pro + KB</div>
+                </div>
+                <div class="node gastro" id="node-gastro">
+                    <div class="node-header"><i class="fa-solid fa-utensils"></i> Gastronomía</div>
+                    <div class="node-model">Gemini Nano</div>
+                </div>
+                <div class="node transporte" id="node-transporte">
+                    <div class="node-header"><i class="fa-solid fa-bus"></i> Transporte</div>
+                    <div class="node-model">Gemini Nano</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Shared State -->
+        <div style="display:flex; justify-content:center; position:relative; z-index:2;">
+            <div class="shared-state-bus" id="bus-state">
+                <i class="fa-solid fa-database" style="margin-right:10px; opacity:0.7"></i>
+                SHARED SESSION STATE: &nbsp;<span class="state-data" id="state-text">{}</span>
+            </div>
+        </div>
+
+        <!-- Layer 4: Synthesizer -->
+        <div class="layer-container" id="layer-4">
+            <div class="layer-label">LAYER 4: SYNTH</div>
+            <div class="node synthesizer" id="node-synthesizer">
+                <div class="node-header"><i class="fa-solid fa-wand-magic-sparkles"></i> Synthesizer</div>
+                <div class="node-model">Gemini 1.5 Flash</div>
+            </div>
+        </div>
+
+        <!-- Layer 5: Output -->
+        <div class="layer-container" id="layer-5">
+            <div class="layer-label">LAYER 5: OUTPUT</div>
+            <div class="node output" id="node-output" style="border-left:4px solid #333;">
+                <div class="node-header"><i class="fa-brands fa-telegram"></i> Telegram API</div>
+                <div class="node-model">Markdown Response</div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Log Panel -->
+    <div class="log-panel">
+        <div class="log-header">Real-time Telemetry</div>
+        <div class="log-content" id="log-content">
+            <div class="log-line" style="color:#aaa;">System Ready.</div>
+        </div>
+    </div>
+
+    <script>
+        const wait = ms => new Promise(r => setTimeout(r, ms));
+        const svg = document.getElementById('svg-grid');
+        const container = document.querySelector('.diagram-wrapper');
+
+        function log(msg) {
+            const el = document.getElementById('log-content');
+            const div = document.createElement('div');
+            div.className = 'log-line';
+            div.innerHTML = `> ${msg}`;
+            el.appendChild(div);
+            el.scrollTop = el.scrollHeight;
+        }
+
+        // Draw basic lines (hardcoded for stability in demo)
+        // In real app, we'd use bounding clients dynamically.
+        // Simplified mapping: Webhook -> Coord -> [Agents] -> Bus -> Synth -> Output
+        // Since layout is flex vertical, lines are just vertical connectors mostly.
+
+        function drawConnector(y1, y2, x1, x2) {
+            /* 
+               Drawing SVG lines is complex dynamically without a library in a single file 
+               and keeping it responsive.
+               For this demo visualization, we will rely on css logical flow 
+               (Top to Bottom) and emphasize "Active State" of nodes.
+            */
+        }
+
+        function setNodeState(id, state) {
+            const el = document.getElementById(`node-${id}`);
+            if (state) el.classList.add('active');
+            else el.classList.remove('active');
+        }
+
+        async function runScenario() {
+            await wait(2000);
+
+            // Step 1: Entry
+            log("USER INPUT: 'Qué visitar y dónde comer en San Antonio?'");
+            setNodeState('webhook', true);
+            await wait(2500);
+            log("WEBHOOK: Rate Limit OK. User Auth OK.");
+            setNodeState('webhook', false);
+
+            // Step 2: Coordinator
+            setNodeState('coordinator', true);
+            log("COORDINATOR: Analyzing intent with <span>Gemini Flash</span>");
+            await wait(3000);
+            log("INTENT: [lugares_turisticos, gastronomia]");
+            log("STRATEGY: <span>PARALLEL EXECUTION</span>");
+            setNodeState('coordinator', false);
+
+            // Step 3: Agents (Parallel)
+            setNodeState('lugares', true);
+            setNodeState('gastro', true);
+
+            log("LUGARES: Checking KB Context Cache...");
+            await wait(2000);
+            document.getElementById('badge-cache').classList.add('hit');
+            log("<span>CACHE HIT!</span> avoiding 4500 input tokens.");
+            await wait(1500);
+            log("GASTRO: Running <span>Gemini Nano</span> model...");
+
+            await wait(3500);
+
+            // Update State Bus
+            document.getElementById('state-text').innerText = "{ lugares: [...], gastro: [...] }";
+            setNodeState('lugares', false);
+            setNodeState('gastro', false);
+            document.getElementById('badge-cache').classList.remove('hit');
+
+            log("AGENTS: Writing to Shared Session State");
+            document.getElementById('bus-state').style.boxShadow = "0 0 15px #81d4fa";
+            await wait(2000);
+            document.getElementById('bus-state').style.boxShadow = "none";
+
+            // Step 4: Synthesizer
+            setNodeState('synthesizer', true);
+            log("SYNTH: Reading Session State...");
+            log("SYNTH: Merging results with <span>Gemini Flash</span>");
+            await wait(3000);
+            setNodeState('synthesizer', false);
+
+            // Step 5: Output
+            setNodeState('output', true);
+            log("OUTPUT: Sending formatted Markdown to Telegram.");
+            await wait(2000);
+            setNodeState('output', false);
+
+            log("DONE. Total Latency: 420ms");
+        }
+
+        window.onload = runScenario;
+
+    </script>
+</body>
+
+</html>
